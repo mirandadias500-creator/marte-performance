@@ -3819,7 +3819,7 @@ async function entrarGestor(){
   else{PERMS=["pace","velocity","controle","metas","cpf","tel","editar","status","anexos","excluir","restaurar","exportar","acessos"]}
   boot.innerHTML='<main class="bt-tela"><div class="bt-card">'+crown()+'<h1>PACE <b>UNIDADE</b></h1><p>Carregando matrículas…</p></div></main>';
   try{var d=prepararSeed(await carregarTudo());boot.innerHTML="";document.body.className="h-pace";
-    var bar=document.createElement("div");bar.className="h-bar";bar.innerHTML='<span class="h-marca">'+crown()+'<b>PACE</b> UNIDADE <i>· Portal Comercial Marte</i></span><span class="h-dir"><span class="h-quem">'+esc(GESTOR)+(ADM?' · acesso: '+esc(PERMS.join(", ")):' · gestor')+'</span>'+(C.HUNTER_URL?'<a href="'+esc(C.HUNTER_URL)+'">← Portal</a>':'')+'<button id="h-sair" type="button">Sair</button></span>';
+    var bar=document.createElement("div");bar.className="h-bar";bar.innerHTML='<span class="h-marca">'+crown()+'<b>PACE</b> UNIDADE <i>· Portal Comercial Marte</i></span><span class="h-dir"><span class="h-quem">'+esc(GESTOR)+(ADM?' · acesso: '+esc(PERMS.join(", ")):' · gestor')+'</span>'+(C.HUNTER_URL?'<a href="'+esc(C.HUNTER_URL)+'">← Portal</a>':'')+'<a href="docs.html">📁 DOCS</a><button id="h-sair" type="button">Sair</button></span>';
     document.body.insertBefore(bar,document.body.firstChild);
     document.getElementById("h-sair").onclick=async function(){try{sessionStorage.removeItem("pace_adm")}catch(x){}if(ADM){if(!DEMO)await sb.rpc("pace_adm_sair",{p_token:ADM.token})}else if(!DEMO)await sb.auth.signOut();location.reload()};
     window.iniciarPACE(d);try{if(!window.PACE_API.imp.por)window.PACE_API.imp.por=GESTOR}catch(e){}resnap();ultimaMarca=await marcaAtual();ligarTempoReal()}
