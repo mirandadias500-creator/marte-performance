@@ -3643,6 +3643,60 @@ var _r021=render0;render0=function(){_r021();if(STATE.rk!=="vg")return;var b=byI
 '@media (max-width:640px){.vg-pl{width:31%}.vg-ouro{width:34%}.vg-pv{font-size:38px}.vg-ouro .vg-pv{font-size:44px}.vg-hd h3{font-size:22px}}'
 ].join("\n");document.head.appendChild(st)})();
 
+/* ================= v34 · EXPORTAR BOLSA OPERAÇÃO (todas as matrículas com Bolsa Operação = Sim) ================= */
+function ehBop(r){var R=r._raw||{};if(r.bop===true)return true;return /^(s|sim|x)\b/i.test(String(R.bop||"").trim())}
+function exportarBop(){var A=ctlBase().filter(ehBop).sort(function(a,b){return String(a._raw.c||"").localeCompare(String(b._raw.c||""),"pt-BR")||((a.t||0)-(b.t||0))});
+  if(!A.length){toast("Nenhuma matrícula com Bolsa Operação = Sim.");return}
+  var col=function(k){for(var i=0;i<COLS.length;i++)if(COLS[i][0]===k)return COLS[i];return null};
+  var tx=function(k){var c=col(k);return function(r){try{return c&&c[3]?String(c[3](r)==null?"":c[3](r)):""}catch(e){return ""}}};
+  var pctN=function(r){var p=r._raw.bopPct;if(p==null||p==="")p=r.bopPct;if(p==null||p===""||isNaN(+String(p).replace(",",".")))return null;p=+String(p).replace(",",".");if(p>0&&p<=1)p=p*100;return p/100};
+  var C=[["Nome do aluno",function(r){return String(r._raw.nome||r._raw.nomeA||r.nome||"")},28],["CPF",function(r){var d=cpfDig(r._raw.cpf);return d?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,"$1.$2.$3-$4"):(r._raw.cpfM||"")},16],
+    ["Telefone",tx("tel"),16],["Consultor",tx("c"),18],["Produto",tx("prod"),14],["Curso",tx("curso"),30],["Turno do curso",tx("turno"),13],["Formato de oferta",tx("mod"),15],
+    ["Percentual de Bolsa Operação ofertado",pctN,18,"pct"],["Pague Fácil",tx("pf"),11],["Bolsa ofertada",tx("bolsa"),18],["Status",function(r){return String(r._raw.st||r._raw.etapa||r.st||"")},24],
+    ["Data de pagamento da matrícula",tx("pay"),16],["Data do registro",tx("t"),18],["Período de matrícula",tx("pma"),14]];
+  var aoa=[C.map(function(c){return c[0]})].concat(A.map(function(r){return C.map(function(c){var v=c[1](r);return c[3]==="pct"?v:(v==null?"":String(v))})}));
+  var nome="Bolsa_Operacao_Matriculas_"+dkey(new Date());
+  if(!window.XLSX){var q=function(v,j){if(C[j]&&C[j][3]==="pct")return v==null?"":String(Math.round(v*10000)/100).replace(".",",")+"%";v=String(v==null?"":v);if((j===1||j===2)&&v)return '="'+v.replace(/"/g,"")+'"';return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+    var csv=aoa.map(function(l,i){return l.map(function(v,j){return i?q(v,j):q(v,-1)}).join(";")}).join("\r\n"),bl=new Blob(["﻿"+csv],{type:"text/csv;charset=utf-8"}),lk=document.createElement("a");
+    lk.href=URL.createObjectURL(bl);lk.download=nome+".csv";document.body.appendChild(lk);lk.click();setTimeout(function(){URL.revokeObjectURL(lk.href);lk.remove()},500);toast("✓ "+A.length+" matrícula(s) com Bolsa Operação exportada(s)");return}
+  var ws=XLSX.utils.aoa_to_sheet(aoa);
+  Object.keys(ws).forEach(function(k){if(k[0]==="!")return;var cI=XLSX.utils.decode_cell(k).c,rI=XLSX.utils.decode_cell(k).r;if(rI===0)return;
+    if(C[cI]&&C[cI][3]==="pct"){if(ws[k].t==="n")ws[k].z="0.00%"}else if(ws[k].t==="n"){ws[k].t="s";ws[k].v=String(ws[k].v)}});
+  ws["!cols"]=C.map(function(c){return {wch:c[2]}});ws["!autofilter"]={ref:ws["!ref"]};
+  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"Bolsa Operação");XLSX.writeFile(wb,nome+".xlsx");
+  toast("✓ "+A.length+" matrícula(s) com Bolsa Operação exportada(s)")}
+var _ctab34=controleTab;controleTab=function(X){var h=_ctab34(X),n=0;try{n=ctlBase().filter(ehBop).length}catch(e){}
+  return h.replace('⬇ Exportar lista</button>','⬇ Exportar lista</button><button class="btn" id="cx-bop" type="button" title="Baixa em Excel todas as matrículas com Bolsa Operação = Sim, sem depender dos filtros">🎓 Exportar Bolsa Operação ('+n+')</button>')};
+var _wc34=wireCtl;wireCtl=function(){_wc34();var b=byId2("cx-bop");if(b)b.onclick=function(e){e.stopPropagation();exportarBop()}};
+
+/* ================= v35 · DIRECIONAR BOLSA OPERAÇÃO → DOCS (somente Coordenador) ================= */
+(function(){if(document.getElementById("css-dir"))return;var st=document.createElement("style");st.id="css-dir";st.textContent=
+ '.b3d-bop{background:linear-gradient(180deg,#FF9A5C,#F36C21 60%,#E05A12)!important;color:#fff!important;border-color:#D9570F!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #B8470A,0 10px 20px -10px rgba(243,108,33,.9)!important;text-shadow:0 1px 0 rgba(0,0,0,.15)}'+
+ '.b3d-bop:hover{filter:brightness(1.05)}.dir-veu{position:fixed;inset:0;z-index:9999;background:rgba(20,10,40,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}'+
+ '.dir-mod{background:#fff;border-radius:22px;width:min(560px,100%);box-shadow:0 30px 70px -20px rgba(0,0,0,.45);overflow:hidden;font-family:inherit}.dir-h{padding:18px 22px;background:linear-gradient(135deg,#FF9A5C,#F36C21);color:#fff}'+
+ '.dir-h b{font-size:18px;display:block}.dir-h small{opacity:.9}.dir-b{padding:18px 22px}.dir-g{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dir-k{border:1px solid #EEE;border-radius:14px;padding:10px 12px}.dir-k span{display:block;font-size:11.5px;color:#666;font-weight:700}'+
+ '.dir-k b{font-size:24px;color:#252525}.dir-k.ok b{color:#15803D}.dir-k.nv b{color:#F36C21}.dir-k.in b{color:#B45309}.dir-f{display:flex;gap:10px;justify-content:flex-end;padding:14px 22px;background:#FAFAFB;border-top:1px solid #EEE}'+
+ '.dir-f button{border-radius:12px;padding:10px 16px;font-weight:800;border:1px solid #DDD;background:#fff;cursor:pointer}.dir-f .ok{background:linear-gradient(180deg,#FF9A5C,#F36C21);color:#fff;border-color:#E05A12}.dir-p{font-size:12.5px;color:#666;margin:12px 0 0}';
+ document.head.appendChild(st)})();
+function dirPreviaLocal(){var A=ctlBase(),B=A.filter(ehBop);return {analisadas:A.length,com_bolsa:B.length,ja_existentes:0,novos:B.length,inconsistencias:B.filter(function(r){return !cpfDig(r._raw.cpf)||!(r._raw.nome||r._raw.nomeA)}).length,demo:true}}
+function dirModal(x,cb){var v=document.createElement("div");v.className="dir-veu";
+  v.innerHTML='<div class="dir-mod" role="dialog" aria-modal="true"><div class="dir-h"><b>🎓 Direcionar Bolsa Operação para o DOCS</b><small>Toda a base do Controle de Matrículas, inclusive as antigas</small></div><div class="dir-b"><div class="dir-g">'+
+    [["Matrículas analisadas",x.analisadas,""],["Com Bolsa Operação",x.com_bolsa,"ok"],["Já existentes no DOCS",x.ja_existentes,""],["Novos para direcionar",x.novos,"nv"],["Inconsistências",x.inconsistencias,"in"]].map(function(k){return '<div class="dir-k '+k[2]+'"><span>'+k[0]+'</span><b>'+k[1]+'</b></div>'}).join("")+
+    '</div><p class="dir-p">'+(x.demo?'Modo demonstração: nada será enviado.':'Nada é apagado no Controle nem no DOCS. Correções feitas no DOCS são preservadas e nenhuma bolsa é marcada como solicitada.')+' Inconsistências = matrículas com Bolsa Operação sem CPF válido, nome ou consultor; elas entram no DOCS para conferência.</p></div>'+
+    '<div class="dir-f"><button type="button" data-n>Cancelar</button><button type="button" class="ok" data-s>Confirmar direcionamento</button></div></div>';
+  document.body.appendChild(v);v.querySelector("[data-n]").onclick=function(){v.remove()};v.onclick=function(e){if(e.target===v)v.remove()};
+  v.querySelector("[data-s]").onclick=function(){this.disabled=true;this.textContent="Sincronizando…";cb(function(){v.remove()})}}
+async function direcionarBop(btn){var H=window.PACE_HOST;if(!H||H.adm())return toast("Somente o Coordenador pode direcionar a Bolsa Operação.");
+  btn.disabled=true;var t0=btn.innerHTML;btn.innerHTML="⏳ Analisando a base…";
+  try{var x=await H.docsDir(true);if(!x)x=dirPreviaLocal();
+    dirModal(x,async function(fechar){try{var y=x.demo?null:await H.docsDir(false);fechar();
+      toast(y?"✓ Direcionado ao DOCS: "+y.novos+" novo(s), "+y.atualizados+" atualizado(s)"+(y.alertas?", "+y.alertas+" para análise":"")+". As próximas matrículas entram automaticamente.":"Modo demonstração: nada foi enviado.")}catch(e){fechar();toast("Não foi possível direcionar: "+(e.message||e))}})}
+  catch(e){toast("Não foi possível analisar: "+(e.message||e))}
+  finally{btn.disabled=false;btn.innerHTML=t0}}
+var _ctab35=controleTab;controleTab=function(X){var h=_ctab35(X);if(!window.PACE_HOST||PACE_HOST.adm())return h;
+  return h.replace('📋 COPIAR LISTA</button>','📋 COPIAR LISTA</button><button class="b3d b3d-bop" id="cx-dir" type="button" title="Leva para o DOCS todas as matrículas com Bolsa Operação = Sim. As novas entram automaticamente.">🎓 DIRECIONAR BOLSA OPERAÇÃO</button>')};
+var _wc35=wireCtl;wireCtl=function(){_wc35();var b=byId2("cx-dir");if(b)b.onclick=function(e){e.stopPropagation();direcionarBop(b)}};
+
 render();
 };
 </script>
@@ -3751,7 +3805,7 @@ async function acessosUI(el){if(!el)return;try{var L=DEMO?[]:(await sb.rpc("pace
   el.querySelectorAll("[data-acrev]").forEach(function(b){b.onclick=async function(){var u=L.filter(function(x){return x.login===b.getAttribute("data-acrev")})[0];
     try{var r=await sb.rpc("pace_usuario_salvar",{p_login:u.login,p_nome:u.nome,p_senha:"",p_perms:u.perms,p_ativo:b.getAttribute("data-at")==="1"});if(r.error)throw r.error;aviso("Acesso atualizado.");acessosUI(el)}catch(e){aviso(esc(errMsg(e)),true)}}})}
   catch(e){el.innerHTML='<div class="empty">'+esc(errMsg(e))+'</div>'}}
-window.PACE_HOST={salvar:salvar,termos:verTermosHost,pode:function(tab){var a=AREA[tab]||"pace";return PERMS.indexOf(a)>=0},perms:function(){return PERMS},adm:function(){return !!ADM},revalidar:revalidar,acessos:acessosUI,
+window.PACE_HOST={docsDir:async function(sim){if(DEMO)return null;if(ADM)throw new Error("Somente o Coordenador pode direcionar a Bolsa Operação.");var r=await sb.rpc("docs_pace_direcionar",{p_simular:!!sim});if(r.error)throw r.error;return r.data},salvar:salvar,termos:verTermosHost,pode:function(tab){var a=AREA[tab]||"pace";return PERMS.indexOf(a)>=0},perms:function(){return PERMS},adm:function(){return !!ADM},revalidar:revalidar,acessos:acessosUI,
   logs:async function(el,todos){if(!el)return;if(el._ok&&!todos)return;el._ok=1;try{var L;
       if(DEMO)L=(JSON.parse(localStorage.getItem("pace_demo_db")).logs||[]).slice(0,todos?200:30);
       else{var q=await sb.from("pace_log").select("em,por,tipo,arquivo,resumo,mudancas").order("em",{ascending:false}).limit(todos?200:30);if(q.error)throw q.error;L=q.data}
