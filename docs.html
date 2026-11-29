@@ -488,6 +488,7 @@ function waLink(v){return telOk(v)?"https://wa.me/55"+telDig(v):null}
 function copiar(t,ok){var fim=function(){toast(ok||"Copiado")};try{navigator.clipboard.writeText(t).then(fim,function(){prompt("Copie:",t)})}catch(e){prompt("Copie:",t)}}
 
 /* ================= cobrança ================= */
+var MOTIVOS=["Valor acima da concorrente","Ataque à concorrência","Correção de preço"];
 var COB=[["nao_contatado","Ainda não contatado","#9CA3AF"],["nao_respondeu","Não respondeu","#D92D20"],["aguardando","Aguardando envio do termo","#F5B400"],["comprometeu","Comprometeu-se a enviar","#F36C21"],
   ["incorreto","Enviou documento incorreto","#B45309"],["tel_invalido","Telefone inválido","#7C2D12"],["nao_reconhece","Não reconhece a Bolsa Operação","#6D28D9"],["desistiu","Desistiu da matrícula","#374151"],["recebido","Documento recebido","#16A34A"]];
 var COBN={};COB.forEach(function(c){COBN[c[0]]=c});
@@ -540,6 +541,7 @@ function apiSupabase(){
     salvarConsultor:async function(c){if(c.id)ck(await sb.from("docs_consultores").update({nome:c.nome,foto_url:c.foto_url||null,ativo:c.ativo}).eq("id",c.id));else ck(await sb.from("docs_consultores").insert({nome:c.nome,foto_url:c.foto_url||null}))},
     salvarCurso:async function(c){if(c.id)ck(await sb.from("docs_cursos").update({nome:c.nome,ativo:c.ativo}).eq("id",c.id));else ck(await sb.from("docs_cursos").upsert({nome:c.nome},{onConflict:"nome",ignoreDuplicates:true}))},
     acessos:async function(){return ck(await sb.rpc("docs_acessos"))||[]},
+    consultorAdicionar:async function(p){return ck(await sb.rpc("docs_consultor_adicionar",{p:p}))},
     direcionar:async function(sim){return ck(await sb.rpc("docs_pace_direcionar",{p_simular:!!sim}))},
     baseEditar:async function(id,p){ck(await sb.rpc("docs_base_editar",{p_id:id,p:p}))},
     divergencia:async function(id,campo,usar){ck(await sb.rpc("docs_divergencia_resolver",{p_id:id,p_campo:campo,p_usar:usar}))},
@@ -593,14 +595,14 @@ function apiDemo(){
     fotosMp:async function(){return {}},
     eu:async function(){var u=usu();if(!u||!pf())return {perfil:null};var c=meuCons();return {perfil:u.perfil,id:u.id,nome:u.nome,login:c&&c.login,consultor_id:c&&c.id,consultor_nome:c&&c.nome}},
     consultores:async function(){need(["gestor","operador"]);return clone(db.consultores)},
-    cursos:async function(){need(["gestor","operador"]);return clone(db.cursos)},
+    cursos:async function(){need(["gestor","operador","comercial"]);return clone(db.cursos)},
     hashExiste:async function(hh){return db.docs.some(function(d){return d.hash===hh&&!d.excluido})},
     sugerir:async function(cpf){var f=db.forms.filter(function(x){return x.cpf===cpf&&x.bolsa==="SIM"});return f.length===1?{matriculas:1,curso:f[0].curso}:{matriculas:f.length}},
     upload:async function(path,file){need(["gestor","operador"]);db.files[path]=await new Promise(function(ok){var r=new FileReader();r.onload=function(){ok(r.result)};r.readAsDataURL(file)});return path},
     salvar:async function(d0,com){need(["gestor","operador"]);if(db.docs.some(function(d){return d.hash===d0.hash&&!d.excluido}))throw new Error("Este documento já consta no banco de dados.");
       var c=db.consultores.filter(function(x){return x.id===com.consultor_id&&x.ativo})[0];if(!c)throw new Error("Escolha um consultor ativo.");
       var id=uuid(),d=Object.assign({},d0,{id:id,status:d0.status==="ok"?"ok":"revisao",excluido:false,divergencia_ok:false,forms_id:d0.forms_id||null,enviado_por:pf(),enviado_por_nome:quem(),criado_em:new Date().toISOString()});
-      d.docs_comercial={documento_id:id,consultor_id:c.id,consultor_nome:c.nome,curso:com.curso,periodo:com.periodo,pct:+com.pct,pague_facil:+com.pague_facil};d.docs_etapas=null;db.docs.push(d);h("docs_documentos",id,"insert",null,d);gv();return id},
+      d.docs_comercial={documento_id:id,consultor_id:c.id,consultor_nome:c.nome,curso:com.curso,periodo:com.periodo,pct:+com.pct,pague_facil:+com.pague_facil,motivo:com.motivo||null};d.docs_etapas=null;db.docs.push(d);h("docs_documentos",id,"insert",null,d);gv();return id},
     buscar:async function(q){need(["gestor","consulta","operador"]);var n=norm(q),dg=cpfDig(q),num=/^[\d.\-\/ ]+$/.test(q.trim());return db.docs.filter(function(d){return !d.excluido&&(pf()!=="consulta"||d.status==="ok")&&(num?dg.length>=3&&String(d.cpf||"").indexOf(dg)>=0:n.length>=3&&norm(d.aluno_nome).indexOf(n)>=0)}).map(function(d){return {id:d.id,aluno_nome:d.aluno_nome,cpf:d.cpf,tipo:d.tipo,arquivo_path:d.arquivo_path,mime:d.mime}})},
     url:async function(path){var d=db.docs.filter(function(x){return x.arquivo_path===path})[0];var p=pf();
       if(!(p==="gestor"||p==="operador"||(p==="consulta"&&d&&d.status==="ok")||(p==="comercial"&&d&&d.docs_comercial&&meuCons()&&d.docs_comercial.consultor_id===meuCons().id)))throw new Error("Seu perfil não tem permissão para abrir este documento.");return db.files[path]||"about:blank"},
@@ -644,6 +646,14 @@ function apiDemo(){
       h("docs_forms",id,"regularizacao",null,{aluno_nome:f.aluno_nome,etapa:etapa,data:data})});gv();return ids.length},
     demoPace:function(L){db.pace=L;gv()},
     paceAtualizar:function(id,d){var x=(db.pace||[]).filter(function(p){return p.id===id})[0];if(x){Object.assign(x.dados,d);paceAplicar(id,paceExt(x.dados));gv()}},
+    consultorAdicionar:async function(p){need(["comercial","gestor","operador"]);var c=pf()==="comercial"?meuCons():db.consultores.filter(function(x){return x.id===p.consultor_id})[0];if(!c)throw new Error("Consultor não identificado.");
+      var cpf=cpfDig(p.cpf);if(String(p.aluno_nome||"").trim().split(/\s+/).length<2)throw new Error("Informe o nome completo do candidato.");if(!cpfOk(cpf))throw new Error("CPF inválido. Confira os 11 números.");
+      if(!p.curso)throw new Error("Informe o curso.");if(["Manhã","Noite"].indexOf(p.periodo)<0)throw new Error("Escolha o período.");if(!/^[1-4]$/.test(p.pf||""))throw new Error("Escolha o Pague Fácil (1 a 4).");
+      var pc=+String(p.pct).replace(",",".");if(p.pct===""||isNaN(pc)||pc<0||pc>100)throw new Error("Percentual de Bolsa Operação entre 0 e 100.");if(MOTIVOS.indexOf(p.motivo)<0)throw new Error("Escolha o motivo da Bolsa Operação.");
+      var e=db.forms.filter(function(f){return f.cpf===cpf&&f.bolsa==="SIM"&&f.validacao!=="dispensado"})[0];if(e)return {erro:"Este CPF já está no DOCS.",aluno_nome:e.aluno_nome,consultor:e.consultor,curso:e.curso};
+      if(db.docs.some(function(d){return d.cpf===cpf&&!d.excluido}))return {erro:"Já existe termo cadastrado para este CPF no DOCS."};
+      var n={id:uuid(),chave:"cons:"+uuid(),fonte:"consultor",cpf:cpf,cpf_valido:true,aluno_nome:titulo(p.aluno_nome.trim()),telefone:telDig(p.telefone)||null,consultor:c.nome,bolsa:"SIM",data_registro:new Date().toISOString(),curso:p.curso,periodo:p.periodo,pf:+p.pf,pct:pc,motivo:p.motivo,adicionado_por:quem(),criado_em:new Date().toISOString(),editado:[],divergencias:{},historico:[],conflito:false,validacao:null};
+      db.forms.push(n);h("docs_forms",n.id,"adicionado",null,{aluno_nome:n.aluno_nome,consultor:c.nome,origem:"Portal do Consultor"});gv();return {ok:true,id:n.id}},
     acessos:async function(){need(["gestor"]);return db.usuarios.map(function(u){var c=db.consultores.filter(function(k){return k.id===u.consultor_id})[0];return {id:u.id,nome:u.nome,perfil:u.perfil,email:u.email||null,login:c?c.login:null,consultor_id:u.consultor_id||null,consultor_nome:c?c.nome:null,foto_url:c?c.foto_url:null,status:u.status,
       credencial:u.seg?(u.pin_hunter?"hunter":u.perfil==="comercial"?"pin":"senha"):null,liberado_em:u.liberado_em||null,ultimo_acesso:u.ultimo_acesso||null,eu:u.id===db.sess}})},
     acessoSalvar:async function(p){need(["gestor"]);if(!p.nome)throw new Error("Informe o nome.");if(p.perfil==="comercial"&&!p.consultor_id)throw new Error("Vincule o consultor da carteira.");
@@ -1029,7 +1039,7 @@ VIEWS.novo=function(M){var ctx=S.ctx;
 function receber(files){files.forEach(function(f){
   if(!(/pdf|image\//.test(f.type)||/\.(pdf|jpe?g|png|webp|heic|tiff?)$/i.test(f.name))){toast(f.name+": envie PDF ou foto.",1);return}
   if(f.size>15*1024*1024){toast(f.name+": passa de 15 MB.",1);return}
-  var it={id:uuid(),file:f,leitura:null,com:{consultor_id:"",curso:"",periodo:null,pct:"",pague_facil:null},sug:{},estado:"lendo",ctx:S.ctx};S.ctx=null;
+  var it={id:uuid(),file:f,leitura:null,com:{consultor_id:"",curso:"",periodo:null,pct:"",pague_facil:null,motivo:null},sug:{},estado:"lendo",ctx:S.ctx};S.ctx=null;
   it.el=document.createElement("div");it.el.className="arq";S.fila.unshift(it);var fila=$("#fila");if(fila)fila.insertBefore(it.el,fila.firstChild);pintarArq(it);processar(it)})}
 function sugerirDaBase(it){var L=it.leitura,rows=[];
   if(it.ctx&&it.ctx.forms_id)rows=S.forms.filter(function(f){return f.id===it.ctx.forms_id});
@@ -1038,7 +1048,7 @@ function sugerirDaBase(it){var L=it.leitura,rows=[];
   var cs=S.cons.filter(function(x){return x.ativo&&f.consultor&&mesmoConsultor(x.nome,f.consultor)&&norm(primeiro(x.nome))===norm(primeiro(f.consultor))})[0];if(cs&&!c.consultor_id){c.consultor_id=cs.id;s.consultor=1}
   var cu=S.cursos.filter(function(x){return x.ativo&&f.curso&&norm(x.nome)===norm(f.curso)})[0];if(cu&&!c.curso){c.curso=cu.nome;s.curso=1}
   var pe=periodoMN(f.periodo);if(pe&&!c.periodo){c.periodo=pe;s.periodo=1}
-  if(f.pf&&!c.pague_facil){c.pague_facil=+f.pf;s.pf=1}if(f.pct!=null&&f.pct!==""&&c.pct===""){c.pct=String(+f.pct);s.pct=1}
+  if(f.pf&&!c.pague_facil){c.pague_facil=+f.pf;s.pf=1}if(f.motivo&&!c.motivo){c.motivo=f.motivo;s.motivo=1}if(f.pct!=null&&f.pct!==""&&c.pct===""){c.pct=String(+f.pct);s.pct=1}
   if(!L.nome&&f.aluno_nome){L.nomeBase=f.aluno_nome}}
 async function processar(it){var prog=function(p){var b=it.el.querySelector(".arq-h .prog i");if(b)b.style.width=Math.round(p*100)+"%"};
   try{it.leitura=await lerDocumento(it.file,prog);
@@ -1064,6 +1074,7 @@ function pintarArq(it){var L=it.leitura,ok=L&&L.ok&&!(it.ctx&&L.cpf!==it.ctx.cpf
     '<div class="q"><span class="lbl">Período'+tag("periodo",c.periodo)+'</span><div class="seg">'+["Manhã","Noite"].map(function(p){return '<button type="button" data-per="'+p+'" class="'+(c.periodo===p?"on":"")+'">'+p+'</button>'}).join("")+'</div></div>'+
     '<div class="q"><label class="lbl" for="pct-'+it.id+'">Percentual de Bolsa Operação ofertado'+tag("pct",c.pct)+'</label><div class="pctw"><input id="pct-'+it.id+'" type="number" min="0" max="100" step="0.01" inputmode="decimal" value="'+esc(c.pct)+'" placeholder="Ex.: 20"><span>%</span></div><p class="mut" style="margin:5px 0 0;font-size:12px">Somente a Bolsa Operação. Não somar desconto total nem outras bolsas.</p></div>'+
     '<div class="q"><span class="lbl">Pague Fácil'+tag("pf",c.pague_facil)+'</span><div class="seg">'+[1,2,3,4].map(function(n){return '<button type="button" data-pf="'+n+'" class="'+(c.pague_facil===n?"on":"")+'">Pague Fácil '+n+'</button>'}).join("")+'</div></div>'+
+    '<div class="q"><span class="lbl">Motivo da Bolsa Operação'+tag("motivo",c.motivo)+'</span><div class="seg">'+MOTIVOS.map(function(m){return '<button type="button" data-mt="'+esc(m)+'" class="'+(c.motivo===m?"on":"")+'">'+esc(m)+'</button>'}).join("")+'</div></div>'+
     '<p class="err-msg hidden" data-err></p><button class="btn pri lg" type="button" data-salvar style="width:100%">'+ic("check")+' Salvar documento</button></div>';
   it.el.innerHTML=cab+'<div class="arq-b"><div>'+lido+'</div>'+form+'</div>'+(document.getElementById("dl-cursos")?'':'<datalist id="dl-cursos">'+cursos.map(function(x){return '<option value="'+esc(x.nome)+'">'}).join("")+'</datalist>');
   if(L.previa){var pv=it.el.querySelector("[data-prev]");var cv=document.createElement("canvas");cv.width=L.previa.width;cv.height=L.previa.height;cv.getContext("2d").drawImage(L.previa,0,0);pv.appendChild(cv)}
@@ -1072,13 +1083,14 @@ function avCons(id){var x=S.cons.filter(function(k){return k.id===id})[0];return
 function ligarArq(it){var el=it.el,c=it.com;$$(".q",el).forEach(function(q){q.addEventListener("input",function(){var t=q.querySelector("[data-nd]");if(t)t.remove()});q.addEventListener("click",function(e){if(e.target.closest("button")){var t=q.querySelector("[data-nd]");if(t)t.remove()}});q.addEventListener("change",function(){var t=q.querySelector("[data-nd]");if(t)t.remove()})});var rm=el.querySelector("[data-rm]");if(rm)rm.onclick=function(){el.remove();S.fila=S.fila.filter(function(x){return x!==it})};
   var cs=el.querySelector('[id^="cs-"]');if(cs)cs.onchange=function(){c.consultor_id=cs.value;el.querySelector("[data-avc]").innerHTML=cs.value?avCons(cs.value):av("?",null,40)};
   $$("[data-per]",el).forEach(function(b){b.onclick=function(){c.periodo=b.getAttribute("data-per");$$("[data-per]",el).forEach(function(x){x.classList.toggle("on",x===b)})}});
+  $$("[data-mt]",el).forEach(function(b){b.onclick=function(){c.motivo=b.getAttribute("data-mt");$$("[data-mt]",el).forEach(function(x){x.classList.toggle("on",x===b)})}});
   $$("[data-pf]",el).forEach(function(b){b.onclick=function(){c.pague_facil=+b.getAttribute("data-pf");$$("[data-pf]",el).forEach(function(x){x.classList.toggle("on",x===b)})}});
   var cur=el.querySelector('[id^="cur-"]');if(cur)cur.oninput=function(){c.curso=cur.value};var pc=el.querySelector('[id^="pct-"]');if(pc)pc.oninput=function(){c.pct=pc.value};
   var sv=el.querySelector("[data-salvar]");if(sv)sv.onclick=function(){salvarArq(it)}}
 async function salvarArq(it){var c=it.com,L=it.leitura,er=it.el.querySelector("[data-err]"),f=[];
   var curso=S.cursos.filter(function(x){return x.ativo&&norm(x.nome)===norm(c.curso)})[0];
   if(!c.consultor_id)f.push("o consultor");if(!curso)f.push("um curso da lista");if(!c.periodo)f.push("o período");
-  var p=String(c.pct).replace(",",".").trim();if(p===""||isNaN(+p)||+p<0||+p>100)f.push("o percentual de Bolsa Operação (0 a 100)");if(!c.pague_facil)f.push("o Pague Fácil");
+  var p=String(c.pct).replace(",",".").trim();if(p===""||isNaN(+p)||+p<0||+p>100)f.push("o percentual de Bolsa Operação (0 a 100)");if(!c.pague_facil)f.push("o Pague Fácil");if(!c.motivo)f.push("o motivo da Bolsa Operação");
   if(f.length){er.textContent="Falta informar "+f.join(", ")+".";er.classList.remove("hidden");return}
   er.classList.add("hidden");it.estado="salvando";var b=it.el.querySelector("[data-salvar]");b.disabled=true;b.innerHTML='<span class="spin" style="width:18px;height:18px;border-width:2px"></span> Salvando…';
   try{if(await API.hashExiste(L.hash)){it.estado="dup";pintarArq(it);return}
@@ -1087,7 +1099,7 @@ async function salvarArq(it){var c=it.com,L=it.leitura,er=it.el.querySelector("[
     var fal=L.falhas.slice(),dif=it.ctx&&L.cpf!==it.ctx.cpf;if(dif)fal.push("CPF diferente da pendência");var ok=L.ok&&!dif;it.okFinal=ok;
     await API.salvar({tipo:L.tipo,aluno_nome:L.nome||L.nomeBase||"",cpf:L.cpfValido?L.cpf:"",unidade:L.unidade||"",data_assinatura:L.data||"",arquivo_path:path,arquivo_nome:it.file.name,mime:it.file.type||"application/pdf",tamanho:it.file.size,hash:L.hash,
       leitura:{metodo:L.metodo,cpf_lido:L.cpf,cpf_valido:L.cpfValido,falhas:L.falhas,ocr_confianca:L.ocrConf==null?null:Math.round(L.ocrConf)},assinatura_aparente:L.assinatura,aceite_marcado:L.aceite,
-      status:ok?"ok":"revisao",motivo_revisao:ok?"":fal.join(" · "),forms_id:(it.ctx&&!dif?it.ctx.forms_id:it.formsId)||""},{consultor_id:c.consultor_id,curso:curso.nome,periodo:c.periodo,pct:+p,pague_facil:c.pague_facil});
+      status:ok?"ok":"revisao",motivo_revisao:ok?"":fal.join(" · "),forms_id:(it.ctx&&!dif?it.ctx.forms_id:it.formsId)||""},{consultor_id:c.consultor_id,curso:curso.nome,periodo:c.periodo,pct:+p,pague_facil:c.pague_facil,motivo:c.motivo});
     it.estado="salvo";pintarArq(it);toast(ok?"Documento salvo e regularizado":"Documento salvo · vai para revisão");try{await carregar()}catch(e){}var s=$(".side");if(s){var tmp=document.createElement("div");tmp.innerHTML=lateral();s.replaceWith(tmp.firstChild);ligarTopo()}}
   catch(e){it.estado="pronto";pintarArq(it);var e2=it.el.querySelector("[data-err]");e2.textContent=errMsg(e);e2.classList.remove("hidden")}}
 
@@ -1098,7 +1110,7 @@ function ficha(l,d){var f=l?l.f:{},c=d?d._c||comDe(d):{},s=d?(d._et||etapaDe(d,d
   var nome=(d&&d.aluno_nome)||f.aluno_nome||"Candidato",cpf=(d&&d.cpf)||f.cpf,tel=f.telefone;
   var cobs=l?(l.cobs||[]).slice().reverse():[];
   var html='<div class="cand" style="box-shadow:none;border:0;padding:0"><div class="hd">'+av(nome,null,46)+'<div style="flex:1;min-width:0"><b>'+esc(nome)+'</b><span class="mono">CPF '+esc(cpfFmt(cpf)||"—")+(tel?' · '+esc(telFmt(tel)):'')+'</span></div>'+(l&&l.k?stBadge(l.k):'')+'</div>'+
-    '<div class="info"><span><em>Consultor</em>'+esc(c.consultor_nome||f.consultor||"—")+'</span><span><em>Curso</em>'+esc(c.curso||f.curso||"—")+'</span><span><em>Período</em>'+esc(c.periodo||f.periodo||"—")+'</span>'+(c.pct!=null&&c.pct!==""?'<span><em>Bolsa Operação</em>'+nf(c.pct,2)+'%</span>':'')+(c.pague_facil?'<span><em>Pague Fácil</em>'+c.pague_facil+'</span>':'')+'</div>'+
+    '<div class="info"><span><em>Consultor</em>'+esc(c.consultor_nome||f.consultor||"—")+'</span><span><em>Curso</em>'+esc(c.curso||f.curso||"—")+'</span><span><em>Período</em>'+esc(c.periodo||f.periodo||"—")+'</span>'+(c.pct!=null&&c.pct!==""?'<span><em>Bolsa Operação</em>'+nf(c.pct,2)+'%</span>':'')+(c.pague_facil||f.pf?'<span><em>Pague Fácil</em>'+(c.pague_facil||f.pf)+'</span>':'')+((c.motivo||f.motivo)?'<span><em>Motivo</em>'+esc(c.motivo||f.motivo)+'</span>':'')+'</div>'+
     passos(d,s,d?d._e:(l?l.eh:null))+msgEt(s)+(l&&l.motivo?'<p class="mut" style="margin:0;font-size:12.5px">'+esc(l.motivo)+'</p>':'')+'</div>';
   if(d){var e=d._e||et(d);html+='<div class="secao"><h3 class="sec-t">'+ic("layers")+'Etapas registradas</h3><ul class="tl">'+
       '<li><b>Documento cadastrado</b><small>'+dataHora(d.criado_em)+' · '+esc(d.enviado_por_nome||"")+'</small></li>'+
@@ -1227,6 +1239,7 @@ function resolver(d){var g=S.eu.perfil==="gestor",c=comDe(d),mesmos=S.forms.filt
     '<div class="q"><label class="lbl">Consultor responsável</label><select class="in" id="r-cons">'+S.cons.map(function(x){return '<option value="'+x.id+'"'+(x.id===c.consultor_id?" selected":"")+'>'+esc(x.nome)+(x.ativo?'':' (inativo)')+'</option>'}).join("")+'</select></div>'+
     '<div class="q"><label class="lbl">Curso</label><input class="in" id="r-curso" list="dl-cursos2" value="'+esc(c.curso||"")+'"><datalist id="dl-cursos2">'+S.cursos.map(function(x){return '<option value="'+esc(x.nome)+'">'}).join("")+'</datalist></div>'+
     '<div class="grid g3" style="gap:10px"><div class="q"><label class="lbl">Período</label><select class="in" id="r-per"><option'+(c.periodo==="Manhã"?" selected":"")+'>Manhã</option><option'+(c.periodo==="Noite"?" selected":"")+'>Noite</option></select></div><div class="q"><label class="lbl">% Bolsa Operação</label><input class="in" id="r-pct" type="number" min="0" max="100" step="0.01" value="'+esc(c.pct==null?"":c.pct)+'"></div><div class="q"><label class="lbl">Pague Fácil</label><select class="in" id="r-pf">'+[1,2,3,4].map(function(n){return '<option'+(+c.pague_facil===n?" selected":"")+'>'+n+'</option>'}).join("")+'</select></div></div>'+
+    '<div class="q"><label class="lbl">Motivo da Bolsa Operação</label><select class="in" id="r-mt"><option value="">—</option>'+MOTIVOS.map(function(m){return '<option'+(c.motivo===m?" selected":"")+'>'+esc(m)+'</option>'}).join("")+'</select></div>'+
     (mesmos.length>1?'<div class="q"><label class="lbl">Vincular à matrícula da base</label><select class="in" id="r-forms"><option value="">Automático (pelo CPF e curso)</option>'+mesmos.map(function(f){return '<option value="'+f.id+'"'+(d.forms_id===f.id?" selected":"")+'>'+esc((f.curso||"curso não informado")+" · "+(f.consultor||""))+'</option>'}).join("")+'</select></div>':'')+
     '<p class="err-msg hidden" id="r-err"></p></div><div><div id="r-prev" class="carr" style="min-height:300px;background:var(--bg);border-radius:14px"><span class="spin"></span></div>'+
     '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><label class="btn sm" style="cursor:pointer">'+ic("refresh")+' Substituir arquivo<input type="file" id="r-sub" accept="application/pdf,.pdf,image/*" hidden></label>'+(g?'<button class="btn sm dng" id="r-exc" type="button">'+ic("trash")+' Excluir documento</button>':'')+'</div></div></div>',1180,
@@ -1236,7 +1249,7 @@ function resolver(d){var g=S.eu.perfil==="gestor",c=comDe(d),mesmos=S.forms.filt
   $("#r-ok",m.el).onclick=async function(){var cpf=cpfDig($("#r-cpf",m.el).value),nome=$("#r-nome",m.el).value.trim(),cs=S.cons.filter(function(x){return x.id===$("#r-cons",m.el).value})[0],p=+String($("#r-pct",m.el).value).replace(",","."),cur=$("#r-curso",m.el).value.trim();
     if(!cpfOk(cpf))return falha("CPF inválido (confira os dígitos).");if(nome.split(/\s+/).length<2)return falha("Informe o nome completo.");if(!cur)return falha("Informe o curso.");if($("#r-pct",m.el).value===""||isNaN(p)||p<0||p>100)return falha("Percentual entre 0 e 100.");
     try{var fx=$("#r-forms",m.el),upd={aluno_nome:titulo(nome),cpf:cpf,unidade:$("#r-uni",m.el).value.trim()||null,data_assinatura:$("#r-data",m.el).value||null,status:"ok",motivo_revisao:null};if(fx)upd.forms_id=fx.value||null;
-      await API.atualizarDoc(d.id,upd);await API.salvarCom(d.id,{consultor_id:cs.id,consultor_nome:cs.nome,curso:cur,periodo:$("#r-per",m.el).value,pct:p,pague_facil:+$("#r-pf",m.el).value});m.fechar();await recarregar("Documento conferido e regularizado.")}catch(e){falha(e)}};
+      await API.atualizarDoc(d.id,upd);await API.salvarCom(d.id,{consultor_id:cs.id,consultor_nome:cs.nome,curso:cur,periodo:$("#r-per",m.el).value,pct:p,pague_facil:+$("#r-pf",m.el).value,motivo:$("#r-mt",m.el).value||null});m.fechar();await recarregar("Documento conferido e regularizado.")}catch(e){falha(e)}};
   var dv=$("#r-div",m.el);if(dv)dv.onclick=async function(){try{await API.atualizarDoc(d.id,{divergencia_ok:true});m.fechar();await recarregar("Divergência aprovada.")}catch(e){falha(e)}};
   var ex=$("#r-exc",m.el);if(ex)ex.onclick=async function(){if(!await confirmar("Excluir documento","<p>O documento deixa de contar, mas o arquivo e o histórico ficam guardados.</p>","Excluir","dng"))return;try{await API.atualizarDoc(d.id,{excluido:true});m.fechar();await recarregar("Documento excluído (histórico preservado).")}catch(e){falha(e)}};
   $("#r-sub",m.el).onchange=async function(ev){var f=ev.target.files[0];if(!f)return;try{var L=await lerDocumento(f);if(await API.hashExiste(L.hash))return falha("Este documento já consta no banco de dados.");
@@ -1257,15 +1270,17 @@ function editarBase(l){var f=l.f,ok='<span class="st ok" style="font-size:10px;p
     '<div class="q"><span class="lbl">Período '+tg("periodo",f.periodo)+'</span><div class="seg" id="eb-per">'+["Manhã","Noite"].map(function(p){return '<button type="button" data-v="'+p+'" class="'+(periodoMN(f.periodo)===p?"on":"")+'">'+p+'</button>'}).join("")+'</div></div>'+
     '<div class="q"><span class="lbl">Pague Fácil '+tg("pf",f.pf)+'</span><div class="seg" id="eb-pf">'+[1,2,3,4].map(function(n){return '<button type="button" data-v="'+n+'" class="'+(+f.pf===n?"on":"")+'">'+n+'</button>'}).join("")+'</div></div>'+
     '<div class="q"><label class="lbl" for="eb-pct">% de Bolsa Operação ofertado '+tg("pct",f.pct)+'</label><div class="pctw"><input id="eb-pct" type="number" min="0" max="100" step="0.01" value="'+esc(f.pct==null?"":+f.pct)+'"><span>%</span></div><p class="mut" style="font-size:11.5px;margin:4px 0 0">Somente a Bolsa Operação, não o desconto total.</p></div>'+
+    '<div class="q" style="grid-column:1/-1"><span class="lbl">Motivo da Bolsa Operação '+tg("motivo",f.motivo)+'</span><div class="seg" id="eb-mt">'+MOTIVOS.map(function(x){return '<button type="button" data-v="'+esc(x)+'" class="'+(f.motivo===x?"on":"")+'">'+esc(x)+'</button>'}).join("")+'</div></div>'+
     '<div class="q"><label class="lbl" for="eb-em">E-mail (opcional) '+(f.email?ok:'')+'</label><input class="in" id="eb-em" type="email" value="'+esc(f.email||"")+'"></div></div><p class="err-msg hidden" id="eb-err"></p>',820,
     '<button class="btn" type="button" data-n>Cancelar</button><button class="btn pri" type="button" data-s>'+ic("check")+' Salvar informações</button>');
   var per=periodoMN(f.periodo)||f.periodo||"",pf=f.pf?String(f.pf):"";
   $$("#eb-per [data-v]",m.el).forEach(function(b){b.onclick=function(){per=b.getAttribute("data-v");$$("#eb-per button",m.el).forEach(function(x){x.classList.toggle("on",x===b)})}});
+  var mt=f.motivo||"";$$("#eb-mt [data-v]",m.el).forEach(function(b){b.onclick=function(){mt=b.getAttribute("data-v");$$("#eb-mt button",m.el).forEach(function(x){x.classList.toggle("on",x===b)})}});
   $$("#eb-pf [data-v]",m.el).forEach(function(b){b.onclick=function(){pf=b.getAttribute("data-v");$$("#eb-pf button",m.el).forEach(function(x){x.classList.toggle("on",x===b)})}});
   m.el.querySelector("[data-n]").onclick=m.fechar;
   m.el.querySelector("[data-s]").onclick=async function(){var er=$("#eb-err",m.el),pc=$("#eb-pct",m.el).value;if(pc!==""&&(isNaN(+pc)||+pc<0||+pc>100)){er.textContent="Percentual entre 0 e 100.";er.classList.remove("hidden");return}
-    var p={aluno_nome:$("#eb-nm",m.el).value.trim(),telefone:telDig($("#eb-tel",m.el).value),consultor:$("#eb-cs",m.el).value,curso:$("#eb-cu",m.el).value.trim(),periodo:per,pf:pf,pct:pc,email:$("#eb-em",m.el).value.trim()};
-    var cur={aluno_nome:f.aluno_nome||"",telefone:f.telefone||"",consultor:consAtual,curso:f.curso||"",periodo:periodoMN(f.periodo)||f.periodo||"",pf:f.pf?String(f.pf):"",pct:f.pct==null?"":String(+f.pct),email:f.email||""};
+    var p={motivo:mt,aluno_nome:$("#eb-nm",m.el).value.trim(),telefone:telDig($("#eb-tel",m.el).value),consultor:$("#eb-cs",m.el).value,curso:$("#eb-cu",m.el).value.trim(),periodo:per,pf:pf,pct:pc,email:$("#eb-em",m.el).value.trim()};
+    var cur={motivo:f.motivo||"",aluno_nome:f.aluno_nome||"",telefone:f.telefone||"",consultor:consAtual,curso:f.curso||"",periodo:periodoMN(f.periodo)||f.periodo||"",pf:f.pf?String(f.pf):"",pct:f.pct==null?"":String(+f.pct),email:f.email||""};
     var ch={};Object.keys(p).forEach(function(k){if(String(p[k])!==String(cur[k]))ch[k]=p[k]});if(!Object.keys(ch).length){m.fechar();return}
     this.disabled=true;try{await API.baseEditar(f.id,ch);m.fechar();await recarregar("Informações salvas. Elas ficam preservadas nas próximas sincronizações.")}catch(e){this.disabled=false;er.textContent=errMsg(e);er.classList.remove("hidden")}}}
 
@@ -1353,6 +1368,7 @@ VIEWS.intel=function(M){var f=S.f,docs=S.D.vivos.filter(function(d){if(d.status!
     '<div class="kpis">'+kpi(null,"pie","% médio de Bolsa Operação",med==null?"—":nf(med,2)+"%","","hero")+kpi(null,"file","Bolsas no filtro",docs.length,"")+kpi(null,"chart","Maior % ofertado",P.length?nf(Math.max.apply(null,P),2)+"%":"—","")+kpi(null,"chart","Menor % ofertado",P.length?nf(Math.min.apply(null,P),2)+"%":"—","")+'</div>'+
     '<div class="grid g2 secao"><div class="card"><h2>Distribuição por percentual</h2>'+barras(porPct,q)+'</div><div class="card"><h2>Distribuição por curso</h2>'+barras(grp(function(c){return c.curso}).sort(function(a,b){return b.q-a.q}),q)+'</div>'+
     '<div class="card"><h2>Distribuição por período</h2>'+barras(["Manhã","Noite"].map(function(p){return {n:p,q:C2.filter(function(c){return c.periodo===p}).length}}),q)+'</div><div class="card"><h2>Distribuição por Pague Fácil</h2>'+barras([1,2,3,4].map(function(n){return {n:"Pague Fácil "+n,q:C2.filter(function(c){return +c.pague_facil===n}).length}}),q)+'</div>'+
+    '<div class="card"><h2>Motivo da Bolsa Operação</h2>'+barras(MOTIVOS.map(function(x){return {n:x,q:C2.filter(function(c){return c.motivo===x}).length}}).concat([{n:"Não informado",q:C2.filter(function(c){return !c.motivo}).length}]),q)+'</div><div class="card"><h2>% médio por motivo</h2>'+barras(grp(function(c){return c.motivo||"Não informado"}).sort(function(a,b){return (b.m||0)-(a.m||0)}),m,"%")+'</div>'+
     '<div class="card"><h2>Bolsas por consultor</h2>'+barras(grp(function(c){return c.consultor_nome}).sort(function(a,b){return b.q-a.q}),q)+'</div><div class="card"><h2>% médio ofertado por consultor</h2>'+barras(grp(function(c){return c.consultor_nome}).sort(function(a,b){return (b.m||0)-(a.m||0)}),m,"%")+'</div></div>');
   $$("[data-fi]",r).forEach(function(s){s.onchange=function(){S.f[s.getAttribute("data-fi")]=s.value;VIEWS.intel(M)}});$("#lf",r).onclick=function(){S.f={};VIEWS.intel(M)}};
 
@@ -1493,17 +1509,38 @@ async function vPortal(M,dentro){var g=S.eu.perfil==="gestor";
   var FX=[["","Todos",itens.length],["PEN","Documento pendente",n(function(x){return x.s==="PEN"||x.s==="REV"})],["PRONTA","Aguardando solicitação",n(function(x){return x.s==="PRONTA"||x.s==="REG"})],["AGDN","Aguardando DN",n(function(x){return x.s==="AGDN"})],["AGL","Aguardando lançamento",n(function(x){return x.s==="AGL"})],["LAN","Lançadas",n(function(x){return x.s==="LAN"})]];
   var L=itens.filter(function(x){if(f.et){if(f.et==="PEN"&&!(x.s==="PEN"||x.s==="REV"))return false;if(f.et==="PRONTA"&&!(x.s==="PRONTA"||x.s==="REG"))return false;if(["AGDN","AGL","LAN"].indexOf(f.et)>=0&&x.s!==f.et)return false}
     if(f.q){var q=norm(f.q),dg=cpfDig(f.q);if(!(norm(x.nome).indexOf(q)>=0||(dg.length>=3&&String(x.cpf||"").indexOf(dg)>=0)))return false}return true}).sort(function(a,b){return ETAPAS[a.s][0]-ETAPAS[b.s][0]||String(a.nome).localeCompare(String(b.nome),"pt-BR")});
-  var r=pg(M,'<div class="ph"><div style="display:flex;align-items:center;gap:16px">'+av(cart.consultor.nome,foto,64)+'<div><p class="ey">Portal do Consultor · '+esc(cart.consultor.nome)+'</p><h1>Minhas Bolsas Operação</h1><p>Acompanhe documento, solicitação, de acordo do DN e lançamento de cada candidato. Acesso somente para consulta.</p></div></div><div class="act">'+(g?'<button class="btn" id="troca" type="button">'+ic("users")+' Trocar consultor</button>':'')+'<button class="btn" id="att" type="button">'+ic("refresh")+' Atualizar</button></div></div>'+
+  var r=pg(M,'<div class="ph"><div style="display:flex;align-items:center;gap:16px">'+av(cart.consultor.nome,foto,64)+'<div><p class="ey">Portal do Consultor · '+esc(cart.consultor.nome)+'</p><h1>Minhas Bolsas Operação</h1><p>Acompanhe documento, solicitação, de acordo do DN e lançamento de cada candidato. Acesso somente para consulta.</p></div></div><div class="act">'+'<button class="btn pri" id="addc" type="button">'+ic("plus")+' Adicionar candidato de Bolsa Operação</button>'+(g?'<button class="btn" id="troca" type="button">'+ic("users")+' Trocar consultor</button>':'')+'<button class="btn" id="att" type="button">'+ic("refresh")+' Atualizar</button></div></div>'+
     '<div class="kpis">'+kpi(null,"users","Candidatos com Bolsa Operação",itens.length,"")+kpi(null,"checkc","Documentos entregues",n(function(x){return !!x.doc}),"","ok")+kpi(null,"alert","Documentos pendentes",n(function(x){return x.s==="PEN"||x.s==="REV"}),"","pen")+kpi(null,"send","Prontas para solicitar",n(function(x){return x.s==="PRONTA"}),"","info")+
       kpi(null,"layers","Bolsas solicitadas",n(function(x){return x.e&&x.e.solicitada}),"")+kpi(null,"stamp","Aguardando de acordo do DN",n(function(x){return x.s==="AGDN"}),"","warn")+kpi(null,"clock","Aguardando lançamento",n(function(x){return x.s==="AGL"}),"","warn")+kpi(null,"rocket","Bolsas lançadas",n(function(x){return x.e&&x.e.lancada||x.s==="LAN"}),"","hero okg")+'</div>'+
     '<div class="fbar secao"><label class="srch">Pesquisar<input id="pq" value="'+esc(f.q||"")+'" placeholder="Nome ou CPF do candidato"></label></div><div class="chips">'+FX.map(function(c){return '<button class="chip'+((f.et||"")===c[0]?" on":"")+'" data-et="'+c[0]+'" type="button">'+c[1]+' <b>'+c[2]+'</b></button>'}).join("")+'</div>'+
-    '<div class="grid g2" id="cl">'+(L.length?L.map(function(x,i){var c=x.doc?comDe(x.doc):{};return '<div class="cand"><div class="hd">'+av(x.nome,null,42)+'<div style="flex:1;min-width:0"><b>'+esc(x.nome||"(sem nome)")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf)||"—")+'</span></div>'+etBadge(x.s)+'</div>'+
-      '<div class="info"><span><em>Consultor</em>'+esc(c.consultor_nome||cart.consultor.nome)+'</span><span><em>Curso</em>'+esc(c.curso||x.f.curso||"—")+'</span><span><em>Período</em>'+esc(c.periodo||periodoMN(x.f.periodo)||"—")+'</span><span><em>Bolsa Operação</em>'+(c.pct!=null&&c.pct!==""?nf(c.pct,2)+"%":x.f.pct!=null?nf(x.f.pct,2)+"%":"—")+'</span><span><em>Pague Fácil</em>'+(c.pague_facil||x.f.pf||"—")+'</span></div>'+
+    '<div class="grid g2" id="cl">'+(L.length?L.map(function(x,i){var c=x.doc?comDe(x.doc):{};return '<div class="cand"><div class="hd">'+av(x.nome,null,42)+'<div style="flex:1;min-width:0"><b>'+esc(x.nome||"Nome não informado")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf)||"—")+'</span></div>'+etBadge(x.s)+'</div>'+
+      '<div class="info"><span><em>Consultor</em>'+esc(c.consultor_nome||cart.consultor.nome)+'</span><span><em>Curso</em>'+esc(c.curso||x.f.curso||"—")+'</span><span><em>Período</em>'+esc(c.periodo||periodoMN(x.f.periodo)||"—")+'</span><span><em>Bolsa Operação</em>'+(c.pct!=null&&c.pct!==""?nf(c.pct,2)+"%":x.f.pct!=null?nf(x.f.pct,2)+"%":"—")+'</span><span><em>Pague Fácil</em>'+(c.pague_facil||x.f.pf||"—")+'</span>'+((c.motivo||x.f.motivo)?'<span><em>Motivo</em>'+esc(c.motivo||x.f.motivo)+'</span>':'')+'</div>'+
       passos(x.doc,x.s,x.e)+msgEt(x.s)+(x.doc?'<div><button class="btn sm" data-vd="'+i+'" type="button">'+ic("eye")+' Ver documento</button></div>':'')+'</div>'}).join(""):'<div style="grid-column:1/-1">'+vazio(itens.length?"Nenhum candidato com esse filtro.":"Nenhum candidato com Bolsa Operação na sua carteira.","users")+'</div>')+'</div>');
   var t=null;$("#pq",r).oninput=function(){var v=this.value;clearTimeout(t);t=setTimeout(function(){S.f.q=v;vPortal(M,dentro).then(function(){var q=$("#pq");if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}})},320)};
   $$("[data-et]",r).forEach(function(b){b.onclick=function(){S.f.et=b.getAttribute("data-et");vPortal(M,dentro)}});
   $$("[data-vd]",r).forEach(function(b){var x=L[+b.getAttribute("data-vd")];b.onclick=function(){abrirDoc(x.doc.arquivo_path,x.doc.mime,x.nome)}});
-  $("#att",r).onclick=function(){vPortal(M,dentro)};var tr=$("#troca",r);if(tr)tr.onclick=function(){S.cartCons=null;S.f={};vPortal(M,dentro)}}
+  $("#att",r).onclick=function(){vPortal(M,dentro)};$("#addc",r).onclick=function(){adicionarCandidato(cart.consultor,function(){vPortal(M,dentro)})};var tr=$("#troca",r);if(tr)tr.onclick=function(){S.cartCons=null;S.f={};vPortal(M,dentro)}}
+
+async function adicionarCandidato(cons,depois){var v={periodo:"",pf:"",motivo:""};if(!S.cursos.length){try{S.cursos=await API.cursos()}catch(e){}}var cursos=S.cursos||[];
+  var m=modal(ic("plus")+"Adicionar candidato de Bolsa Operação",'<p class="mut" style="margin:0 0 14px;font-size:13px">Use quando a matrícula com Bolsa Operação não foi lançada no formulário. Se o CPF já estiver no DOCS, você será avisado.</p>'+
+    '<div class="grid g2" style="gap:12px"><div class="q"><label class="lbl" for="ac-nm">Nome completo do candidato</label><input class="in" id="ac-nm" autocomplete="off"></div>'+
+    '<div class="q"><label class="lbl" for="ac-cpf">CPF</label><input class="in mono" id="ac-cpf" inputmode="numeric" placeholder="000.000.000-00"></div>'+
+    '<div class="q"><label class="lbl" for="ac-tel">Telefone</label><input class="in" id="ac-tel" inputmode="tel" placeholder="(11) 99999-9999"></div>'+
+    '<div class="q"><label class="lbl" for="ac-cu">Curso</label><input class="in" id="ac-cu" list="dl-cursos4" autocomplete="off"><datalist id="dl-cursos4">'+cursos.map(function(c){return '<option value="'+esc(c.nome)+'">'}).join("")+'</datalist></div>'+
+    '<div class="q"><span class="lbl">Período</span><div class="seg" id="ac-per">'+["Manhã","Noite"].map(function(x){return '<button type="button" data-v="'+x+'">'+x+'</button>'}).join("")+'</div></div>'+
+    '<div class="q"><span class="lbl">Pague Fácil</span><div class="seg" id="ac-pf">'+[1,2,3,4].map(function(n){return '<button type="button" data-v="'+n+'">'+n+'</button>'}).join("")+'</div></div>'+
+    '<div class="q"><label class="lbl" for="ac-pct">% de Bolsa Operação ofertado</label><div class="pctw"><input id="ac-pct" type="number" min="0" max="100" step="0.01" placeholder="Ex.: 20"><span>%</span></div></div>'+
+    '<div class="q" style="grid-column:1/-1"><span class="lbl">Motivo da Bolsa Operação</span><div class="seg" id="ac-mt">'+MOTIVOS.map(function(x){return '<button type="button" data-v="'+esc(x)+'">'+esc(x)+'</button>'}).join("")+'</div></div></div>'+
+    '<p class="err-msg hidden" id="ac-err"></p>',780,'<button class="btn" type="button" data-n>Cancelar</button><button class="btn pri" type="button" data-s>'+ic("check")+' Adicionar candidato</button>');
+  ["per","pf","mt"].forEach(function(k){$$("#ac-"+k+" [data-v]",m.el).forEach(function(b){b.onclick=function(){v[{per:"periodo",pf:"pf",mt:"motivo"}[k]]=b.getAttribute("data-v");$$("#ac-"+k+" button",m.el).forEach(function(x){x.classList.toggle("on",x===b)})}})});
+  var cpfI=$("#ac-cpf",m.el);cpfI.oninput=function(){var d=cpfDig(cpfI.value).slice(0,11);cpfI.value=d.length===11?cpfFmt(d):d};
+  m.el.querySelector("[data-n]").onclick=m.fechar;
+  m.el.querySelector("[data-s]").onclick=async function(){var er=$("#ac-err",m.el),b=this,falha=function(t){er.innerHTML=t;er.classList.remove("hidden")};er.classList.add("hidden");
+    var p={consultor_id:cons&&cons.id,aluno_nome:$("#ac-nm",m.el).value.trim(),cpf:cpfDig(cpfI.value),telefone:telDig($("#ac-tel",m.el).value),curso:$("#ac-cu",m.el).value.trim(),periodo:v.periodo,pf:v.pf,pct:$("#ac-pct",m.el).value,motivo:v.motivo};
+    if(p.aluno_nome.split(/\s+/).length<2)return falha("Informe o nome completo do candidato.");if(!cpfOk(p.cpf))return falha("CPF inválido. Confira os 11 números.");if(!p.curso)return falha("Informe o curso.");
+    if(!p.periodo)return falha("Escolha o período.");if(!p.pf)return falha("Escolha o Pague Fácil.");if(p.pct===""||isNaN(+p.pct)||+p.pct<0||+p.pct>100)return falha("Informe o percentual de Bolsa Operação (0 a 100).");if(!p.motivo)return falha("Escolha o motivo da Bolsa Operação.");
+    b.disabled=true;try{var r=await API.consultorAdicionar(p);if(r&&r.erro){b.disabled=false;return falha(esc(r.erro)+(r.aluno_nome?'<br><span style="font-weight:600">'+esc(r.aluno_nome)+(r.curso?' · '+esc(r.curso):'')+(r.consultor?' · consultor '+esc(r.consultor):'')+'</span>':''))}
+      m.fechar();toast("Candidato adicionado. Ele já aparece na cobrança da promotora.");if(depois)depois()}catch(e){b.disabled=false;falha(esc(errMsg(e)))}}}
 
 /* ================= histórico e auditoria ================= */
 var NOMES_T={docs_documentos:"Documento",docs_comercial:"Condições comerciais",docs_consultores:"Consultor",docs_usuarios:"Usuário",docs_cobrancas:"Cobrança",docs_etapas:"Etapas da bolsa",docs_forms:"Base importada"};
