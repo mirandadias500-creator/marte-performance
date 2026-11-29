@@ -199,6 +199,14 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .cand .hd{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}.cand .hd b{font-size:16px;display:block}.cand .hd span{color:var(--mu);font-size:12.5px}
 .cand .info{display:flex;gap:8px;flex-wrap:wrap}.cand .info span{background:var(--bg);border-radius:9px;padding:5px 10px;font-size:12px;font-weight:700;color:#3F4652}
 .cand .info span em{font-style:normal;color:var(--mu);font-weight:600;margin-right:4px}
+.cc2{gap:14px;min-width:0}.cc2 .top b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc-hero{display:flex;align-items:center;gap:14px;background:#FEF2F2;border:1px solid #FDE2E2;border-radius:14px;padding:12px 14px}
+.cc-big{display:flex;flex-direction:column;min-width:78px}.cc-big b{font-family:var(--fh);font-size:40px;line-height:1;font-weight:800;color:#DC2626}.cc-big span{font-size:11.5px;font-weight:700;color:#B91C1C;margin-top:4px}
+.cc-split{flex:1;display:flex;flex-direction:column;gap:6px;border-left:1px solid #FBD5D5;padding-left:14px}.cc-split div{display:flex;align-items:center;gap:7px;font-size:12.5px;color:#3F4652}.cc-split span{flex:1}.cc-split b{font-size:16px;font-family:var(--fh)}
+.cc-split i{width:8px;height:8px;border-radius:50%}.cc-split .sc i{background:#DC2626}.cc-split .sc b{color:#DC2626}.cc-split .ct i{background:#F59E0B}
+.cc2.emdia .cc-hero{background:#F0FDF4;border-color:#DCFCE7}.cc2.emdia .cc-big b,.cc2.emdia .cc-big span{color:#15803D}.cc-ok{margin-left:auto;color:#16A34A}.cc-ok svg{width:30px;height:30px}
+.cc-foot{display:flex;flex-direction:column;gap:7px}.cc-foot .prog{height:5px}.cc-mini{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11.5px;color:var(--mu)}.cc-mini b{color:var(--tx);font-weight:700}
+.cc-go{display:inline-flex;align-items:center;gap:6px;align-self:flex-start;font-size:12.5px;font-weight:700;color:var(--or)}.cc-go svg{width:14px;height:14px}
 .tl-w{max-width:720px;margin:4px auto 0;width:100%}
 .tl-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:0 6px 8px}.tl-h span{display:inline-flex;align-items:center;gap:6px}.tl-h svg{width:14px;height:14px;color:var(--ok,#16A34A)}.tl-h b{font-size:12px;color:var(--tx);background:#fff;border:1px solid var(--bd);border-radius:999px;padding:1px 9px;letter-spacing:0}
 .tl{background:#fff;border:1px solid var(--bd);border-radius:14px;max-height:420px;overflow:auto;box-shadow:0 1px 2px rgba(16,24,40,.04)}
@@ -913,7 +921,7 @@ function derivar(){var X=cruzar(S.docs,S.forms),cp={};S.X=X;
     nSim:sim.length,nDocs:vivos.length,nReg:sim.filter(function(l){return l.k==="REG"}).length,nPend:pend.length,
     nNaoCont:pend.filter(function(l){return !l.contatado}).length,nContSemDoc:pend.filter(function(l){return l.contatado}).length,
     nCobHoje:cobHoje.length,nRegHoje:vivos.filter(function(d){return d.status==="ok"&&dkey(d.criado_em)===hoje}).length,
-    nConsPend:uniq(pend.map(function(l){return nomeCons(l.f.consultor)})).length,
+    nConsPend:uniq(pend.filter(function(l){return !ehPos(l)}).map(function(l){return nomeCons(l.f.consultor)})).length,
     nPronta:vivos.filter(function(d){return d._et==="PRONTA"}).length,nSol:vivos.filter(function(d){return d._e.solicitada}).length+semDoc(function(e){return e.solicitada}),
     nAgdn:vivos.filter(function(d){return d._et==="AGDN"}).length,nDn:vivos.filter(function(d){return d._e.dn}).length+semDoc(function(e){return e.dn}),
     nAgl:vivos.filter(function(d){return d._et==="AGL"}).length,nLan:vivos.filter(function(d){return d._et==="LAN"}).length+semDoc(function(e){return e.lancada}),
@@ -923,6 +931,8 @@ function derivar(){var X=cruzar(S.docs,S.forms),cp={};S.X=X;
     nRevDocs:revDocs.length,nRevTot:revDocs.length+valid.length+alertas.length+diverg.length,ultImp:S.imps[0]||null};
   S.D.conf=S.D.nSim?S.D.nReg/S.D.nSim:null;S.D.pLan=S.D.nSim?S.D.nLan/S.D.nSim:null}
 function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i}).sort(function(x,y){return x.localeCompare(y,"pt-BR")})}
+/* Pós-graduação (consultora Millena) fica fora dos painéis de consultores */
+function ehPos(l){var f=(l&&l.f)||{},c=l&&l.doc?comDe(l.doc):{};return /^p[oó]s/i.test(String(f.prod||"").trim())||/^p[oó]s/i.test(String(f.modalidade||"").trim())||norm(primeiro(c.consultor_nome||f.consultor||""))==="millena"}
 function nomeCons(n){if(!n)return "";var c=S.cons.filter(function(x){return mesmoConsultor(x.nome,n)&&norm(primeiro(x.nome))===norm(primeiro(n))})[0];return c?c.nome:String(n).trim()}
 function fotoDe(nome){var c=S.cons.filter(function(x){return mesmoConsultor(x.nome,nome)&&norm(primeiro(x.nome))===norm(primeiro(nome))})[0];return c&&(c.foto||c.foto_url)}
 function fotoEu(){var e=S.eu||{};if(e.perfil==="gestor")return window.DOCS_FOTO_COORD||null;if(e.perfil==="comercial")return fotoPor(e.login,e.mp_id,null);return null}
@@ -1159,12 +1169,14 @@ function ficha(l,d){var f=l?l.f:{},c=d?d._c||comDe(d):{},s=d?(d._et||etapaDe(d,d
 
 /* ================= agregações ================= */
 function consAgg(){var M={},g=function(n){n=nomeCons(n)||"Sem consultor";return M[n]=M[n]||{nome:n,inf:0,ent:0,pend:0,reg:0,cont:0,naoCont:0,sol:0,dn:0,lan:0,L:[]}};
-  S.X.linhas.forEach(function(l){if(!l.sim)return;var o=g(l.f.consultor);o.inf++;o.L.push(l);if(l.doc)o.ent++;if(l.k==="REG")o.reg++;if(l.pend){o.pend++;if(l.contatado)o.cont++;else o.naoCont++}});
-  S.D.vivos.forEach(function(d){var o=g(d._c.consultor_nome||(d._l&&d._l.f.consultor));if(d._e.solicitada)o.sol++;if(d._e.dn)o.dn++;if(d._e.lancada)o.lan++});
-  return Object.keys(M).map(function(n){var o=M[n];o.conf=o.inf?o.reg/o.inf:null;o.foto=fotoDe(n);return o})}
-function cardCons(o,i){return '<button type="button" class="cc" data-cc="'+i+'"><div class="top">'+av(o.nome,o.foto,48)+'<div style="min-width:0"><b>'+esc(o.nome)+'</b><small>'+o.inf+' candidato(s) com Bolsa Operação</small></div><div class="pc"><b style="color:'+(o.conf==null?"var(--mu)":o.conf>=.9?"var(--ok)":o.conf>=.7?"var(--warn)":"var(--pen)")+'">'+(o.conf==null?"—":pct(o.conf))+'</b><small class="mut" style="display:block;font-size:11px">conformidade</small></div></div>'+
-  '<div class="prog '+corConf(o.conf)+'"><i style="width:'+Math.round((o.conf||0)*100)+'%"></i></div>'+
-  '<div class="nums"><div><small>Entregues</small><b style="color:var(--ok)">'+o.ent+'</b></div><div><small>Pendentes</small><b style="color:var(--pen)">'+o.pend+'</b></div><div><small>Contatados</small><b>'+o.cont+'</b></div><div><small>Sem contato</small><b>'+o.naoCont+'</b></div><div><small>Solicitadas</small><b>'+o.sol+'</b></div><div><small>Lançadas</small><b>'+o.lan+'</b></div></div></button>'}
+  S.X.linhas.forEach(function(l){if(!l.sim||ehPos(l))return;var o=g(l.f.consultor);o.inf++;o.L.push(l);if(l.doc)o.ent++;if(l.k==="REG")o.reg++;if(l.pend){o.pend++;if(l.contatado)o.cont++;else o.naoCont++}});
+  S.D.vivos.forEach(function(d){if(norm(primeiro(d._c.consultor_nome||(d._l&&d._l.f.consultor)||""))==="millena"||(d._l&&ehPos(d._l)))return;var o=g(d._c.consultor_nome||(d._l&&d._l.f.consultor));if(d._e.solicitada)o.sol++;if(d._e.dn)o.dn++;if(d._e.lancada)o.lan++});
+  return Object.keys(M).filter(function(n){return norm(primeiro(n))!=="millena"}).map(function(n){var o=M[n];o.conf=o.inf?o.reg/o.inf:null;o.foto=fotoDe(n);return o})}
+function cardCons(o,i){var ok=!o.pend,cf=o.conf==null?"—":pct(o.conf);return '<button type="button" class="cc cc2'+(ok?' emdia':'')+'" data-cc="'+i+'"><div class="top">'+av(o.nome,o.foto,44)+'<div style="min-width:0"><b>'+esc(o.nome)+'</b><small>'+o.inf+' com Bolsa Operação</small></div></div>'+
+  '<div class="cc-hero"><div class="cc-big"><b>'+o.pend+'</b><span>'+(ok?'tudo em dia':o.pend===1?'termo pendente':'termos pendentes')+'</span></div>'+
+  (ok?'<div class="cc-ok">'+ic("checkc")+'</div>':'<div class="cc-split"><div class="sc"><i></i><span>Sem contato</span><b>'+o.naoCont+'</b></div><div class="ct"><i></i><span>Contatados</span><b>'+o.cont+'</b></div></div>')+'</div>'+
+  '<div class="cc-foot"><div class="prog '+corConf(o.conf)+'"><i style="width:'+Math.round((o.conf||0)*100)+'%"></i></div><div class="cc-mini"><span>Entregues <b>'+o.ent+'</b></span><span>Solicitadas <b>'+o.sol+'</b></span><span>Lançadas <b>'+o.lan+'</b></span><span>Conformidade <b>'+cf+'</b></span></div></div>'+
+  (ok?'':'<span class="cc-go">Cobrar pendentes '+ic("arrow")+'</span>')+'</button>'}
 function modalCons(o){var L=o.L.slice().sort(function(a,b){return (b.pend?1:0)-(a.pend?1:0)||String(a.f.aluno_nome||"").localeCompare(String(b.f.aluno_nome||""))});
   var m=modal(av(o.nome,o.foto,34)+esc(o.nome),'<div class="kpis" style="margin-bottom:16px">'+[["Bolsa Operação",o.inf],["Entregues",o.ent,"ok"],["Pendentes",o.pend,"pen"],["Contatados",o.cont],["Sem contato",o.naoCont,"warn"],["Conformidade",o.conf==null?"—":pct(o.conf)]].map(function(k){return '<div class="kpi '+(k[2]||"")+'" style="min-height:90px"><small>'+k[0]+'</small><b class="mono" style="font-size:24px">'+k[1]+'</b></div>'}).join("")+'</div>'+
     '<div class="tw"><table class="t"><thead><tr><th>Candidato</th><th>Documento</th><th>Cobrança</th><th>Etapa</th><th></th></tr></thead><tbody>'+L.map(function(l,i){return '<tr><td><b>'+esc(l.f.aluno_nome||"—")+'</b><div class="mut mono" style="font-size:12px">'+esc(cpfFmt(l.f.cpf))+'</div></td><td>'+stBadge(l.k)+'</td><td>'+(l.pend?cobBadge(l.cobSt)+(l.tent?'<div class="mut" style="font-size:11.5px">'+l.tent+' tentativa(s)</div>':''):'<span class="mut">—</span>')+'</td><td>'+(l.etapa?etBadge(l.etapa):'')+'</td><td><button class="btn sm" data-fl="'+i+'" type="button">Ficha</button></td></tr>'}).join("")+'</tbody></table></div>',1000);
@@ -1178,7 +1190,7 @@ VIEWS.pdash=function(M){var D=S.D,u=D.ultImp;
     '<div class="kgrp"><h3>Cobrança</h3><div class="kpis">'+kpi("cob","spark","Novas pendências de hoje",D.nNovas,"vindas do Controle de Matrículas","hero",{fst:"novas"})+kpi("cob","edit","Informações incompletas",D.nIncompl,"complete PF, % ou período","warn",{fst:"incompl"})+kpi("cob","phone","Ainda não contatados",D.nNaoCont,"","warn",{fst:"nao_cont"})+kpi("cob","clock","Contatados sem documento",D.nContSemDoc,"","",{fst:"contsem"})+kpi("cob","send","Cobranças realizadas hoje",D.nCobHoje,"","info",{fst:"cobhoje"})+kpi("cob","check","Regularizados hoje",D.nRegHoje,"","ok",{fst:"reghoje"})+kpi("pcons","users","Consultores com pendências",D.nConsPend,"")+kpi(null,"cal","Última atualização da base",u?'<span style="font-size:22px">'+dataBR(u.em)+'</span>':"—",u?esc(u.arquivo||""):"nenhuma importação")+'</div></div>'+
     '<div class="secao"><h2 class="sec-t">'+ic("users")+'Pendências por consultor <span class="mut">maior número de pendentes primeiro</span></h2><div class="cgrid" id="cg"></div></div>');
   ligarGo(r);var A=consAgg().filter(function(o){return o.inf}).sort(function(a,b){return b.pend-a.pend});
-  $("#cg",r).innerHTML=A.length?A.slice(0,6).map(cardCons).join(""):vazio("Aguardando a importação da base pelo Coordenador.");
+  $("#cg",r).innerHTML=A.length?A.map(cardCons).join(""):vazio("Aguardando a importação da base pelo Coordenador.");
   $$("[data-cc]",r).forEach(function(b){b.onclick=function(){modalCons(A[+b.getAttribute("data-cc")])}})};
 VIEWS.pcons=function(M){var A=consAgg().filter(function(o){return o.inf}).sort(function(a,b){return b.pend-a.pend});
   var r=pg(M,ph("Promotora","Performance por consultor","Clique no consultor para ver quem ainda precisa ser cobrado.")+'<div class="cgrid">'+(A.length?A.map(cardCons).join(""):vazio("Sem candidatos na base."))+'</div>');
