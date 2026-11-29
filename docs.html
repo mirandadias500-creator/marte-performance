@@ -199,6 +199,14 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .cand .hd{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap}.cand .hd b{font-size:16px;display:block}.cand .hd span{color:var(--mu);font-size:12.5px}
 .cand .info{display:flex;gap:8px;flex-wrap:wrap}.cand .info span{background:var(--bg);border-radius:9px;padding:5px 10px;font-size:12px;font-weight:700;color:#3F4652}
 .cand .info span em{font-style:normal;color:var(--mu);font-weight:600;margin-right:4px}
+.tl-w{max-width:720px;margin:4px auto 0;width:100%}
+.tl-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:0 6px 8px}.tl-h span{display:inline-flex;align-items:center;gap:6px}.tl-h svg{width:14px;height:14px;color:var(--ok,#16A34A)}.tl-h b{font-size:12px;color:var(--tx);background:#fff;border:1px solid var(--bd);border-radius:999px;padding:1px 9px;letter-spacing:0}
+.tl{background:#fff;border:1px solid var(--bd);border-radius:14px;max-height:420px;overflow:auto;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.tl-r{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;border-bottom:1px solid #F2F3F6;padding:8px 14px;font:inherit;text-align:left;cursor:pointer;color:var(--tx)}.tl-r:last-child{border-bottom:0}
+.tl-r i{width:6px;height:6px;border-radius:50%;background:var(--ok,#16A34A);flex:none}.tl-r b{flex:1;min-width:0;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tl-r span{font-size:11.5px;color:var(--mu)}
+.tl-r em{display:inline-flex;color:var(--mu2);opacity:0;transition:opacity .15s}.tl-r em svg{width:15px;height:15px}.tl-r:hover,.tl-r:focus-visible{background:var(--orl,#FFF1E5);outline:none}.tl-r:hover em,.tl-r:focus-visible em{opacity:1;color:var(--or)}
+.tl-v{text-align:center;color:var(--mu);font-size:13px;padding:14px}
+@media(max-width:560px){.tl-r span{display:none}}
 .cand.edt{cursor:pointer;transition:border-color .15s,box-shadow .15s,transform .15s}.cand.edt:hover,.cand.edt:focus-visible{border-color:var(--or,#F36C21);box-shadow:0 8px 24px rgba(243,108,33,.16);transform:translateY(-1px);outline:none}
 .cand .edh{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:700;color:var(--or,#F36C21);background:#FFF1E8;border-radius:999px;padding:4px 10px}.cand .edh svg{width:13px;height:13px}
 
@@ -523,6 +531,7 @@ function apiSupabase(){
       return ck(await sb.rpc("docs_arquivo_salvar",{p_b64:b64,p_mime:file.type||"application/pdf"}))},
     salvar:async function(doc,com){return ck(await sb.rpc("docs_salvar",{p_doc:doc,p_com:com}))},
     buscar:async function(q){return ck(await sb.rpc("docs_buscar",{p_q:q}))||[]},
+    comTermo:async function(){return ck(await sb.rpc("docs_com_termo"))||[]},
     url:async function(path,mime){if(/^db:/.test(path||"")){var b=ck(await sb.rpc("docs_arquivo_ler",{p_path:path})),bin=atob(b),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);return URL.createObjectURL(new Blob([u8],{type:mime||"application/pdf"}))}
       var r=ck(await sb.storage.from("docs-termos").createSignedUrl(path,600));return r.signedUrl},
     docs:async function(){return tudo("docs_documentos","*,docs_comercial(*),docs_etapas(*)","criado_em")},
@@ -606,6 +615,7 @@ function apiDemo(){
       var c=db.consultores.filter(function(x){return x.id===com.consultor_id&&x.ativo})[0];if(!c)throw new Error("Escolha um consultor ativo.");
       var id=uuid(),d=Object.assign({},d0,{id:id,status:d0.status==="ok"?"ok":"revisao",excluido:false,divergencia_ok:false,forms_id:d0.forms_id||null,enviado_por:pf(),enviado_por_nome:quem(),criado_em:new Date().toISOString()});
       d.docs_comercial={documento_id:id,consultor_id:c.id,consultor_nome:c.nome,curso:com.curso,periodo:com.periodo,pct:+com.pct,pague_facil:+com.pague_facil,motivo:com.motivo||null};d.docs_etapas=null;db.docs.push(d);h("docs_documentos",id,"insert",null,d);gv();return id},
+    comTermo:async function(){need(["gestor","consulta","operador"]);return db.docs.filter(function(d){return !d.excluido&&d.status==="ok"&&d.arquivo_path}).map(function(d){return {id:d.id,aluno_nome:d.aluno_nome,cpf:d.cpf,arquivo_path:d.arquivo_path,mime:d.mime,criado_em:d.criado_em}}).sort(function(a,b){return String(a.aluno_nome||"").localeCompare(String(b.aluno_nome||""),"pt-BR")})},
     buscar:async function(q){need(["gestor","consulta","operador"]);var n=norm(q),dg=cpfDig(q),num=/^[\d.\-\/ ]+$/.test(q.trim());return db.docs.filter(function(d){return !d.excluido&&(pf()!=="consulta"||d.status==="ok")&&(num?dg.length>=3&&String(d.cpf||"").indexOf(dg)>=0:n.length>=3&&norm(d.aluno_nome).indexOf(n)>=0)}).map(function(d){return {id:d.id,aluno_nome:d.aluno_nome,cpf:d.cpf,tipo:d.tipo,arquivo_path:d.arquivo_path,mime:d.mime}})},
     url:async function(path){var d=db.docs.filter(function(x){return x.arquivo_path===path})[0];var p=pf();
       if(!(p==="gestor"||p==="operador"||(p==="consulta"&&d&&d.status==="ok")||(p==="comercial"&&d&&d.docs_comercial&&meuCons()&&d.docs_comercial.consultor_id===meuCons().id)))throw new Error("Seu perfil não tem permissão para abrir este documento.");return db.files[path]||"about:blank"},
@@ -1023,7 +1033,11 @@ function vSecretaria(M){
   M.innerHTML='<section class="sec-hero"><div class="ey">BOLSA OPERAÇÃO | ANHANGUERA — '+esc((C.UNIDADE||"Campus Marte").toUpperCase())+'</div><h1>CONTROLE DE TERMOS DE RESPONSABILIDADE</h1><p>Bolsa Operação | Anhanguera — '+esc(C.UNIDADE||"Campus Marte")+'</p></section>'+
     '<div class="sec-busca"><div>'+ic("search")+'<input id="q" type="search" placeholder="Nome do candidato ou CPF (com ou sem pontuação)" autocomplete="off" aria-label="Pesquisar candidato por nome ou CPF"></div><p class="sec-dica">Digite pelo menos 3 letras do nome ou 3 números do CPF.</p></div><div class="vit" id="res"></div>';
   var q=$("#q"),t=null,R=$("#res"),busca=async function(){var v=q.value.trim();
-    if(v.length<3&&cpfDig(v).length<3){R.innerHTML='<div style="grid-column:1/-1;text-align:center;color:var(--mu);padding:30px">'+PDF_SVG.replace('class="pdf"','class="pdf" style="width:120px;height:146px;opacity:.9"')+'<p style="font-weight:700;margin:14px 0 0">Pesquise um candidato para visualizar o termo assinado.</p></div>';return}
+    if(v.length<3&&cpfDig(v).length<3){R.innerHTML='<div class="tl-w" style="grid-column:1/-1"><div class="carr"><span class="spin"></span>Carregando termos…</div></div>';
+      try{var T=await API.comTermo();if(q.value.trim()!==v)return;
+        R.innerHTML='<div class="tl-w" style="grid-column:1/-1"><div class="tl-h"><span>'+ic("checkc")+' Matrículas com termo arquivado</span><b>'+T.length+'</b></div>'+(T.length?'<div class="tl">'+T.map(function(d){return '<button type="button" class="tl-r" data-abrir="'+esc(d.arquivo_path)+'" data-mime="'+esc(d.mime||"")+'" data-nm="'+esc(d.aluno_nome||"")+'" title="Visualizar termo"><i></i><b>'+esc(d.aluno_nome||"Nome não identificado")+'</b><span class="mono">'+esc(cpfFmt(d.cpf)||"—")+'</span><em>'+ic("eye")+'</em></button>'}).join("")+'</div>':'<p class="tl-v">Nenhum termo arquivado ainda.</p>')+'</div>';
+        $$("[data-abrir]",R).forEach(function(b){b.onclick=function(){abrirDoc(b.getAttribute("data-abrir"),b.getAttribute("data-mime"),b.getAttribute("data-nm"))}})}
+      catch(e){R.innerHTML='<div class="err-msg" style="grid-column:1/-1">'+esc(errMsg(e))+'</div>'}return}
     R.innerHTML='<div class="carr" style="grid-column:1/-1"><span class="spin"></span>Procurando…</div>';
     try{var L=await API.buscar(v);if(q.value.trim()!==v)return;
       R.innerHTML=L.length?L.map(function(d,i){return '<div class="vdoc" style="animation-delay:'+Math.min(i,12)*.04+'s">'+PDF_SVG+'<b>'+esc(d.aluno_nome||"Nome não identificado")+'</b><span class="cpf mono">CPF '+esc(cpfFmt(d.cpf)||"—")+'</span><button class="btn pri" type="button" data-abrir="'+esc(d.arquivo_path)+'" data-mime="'+esc(d.mime||"")+'" data-nm="'+esc(d.aluno_nome||"")+'">'+ic("eye")+' Visualizar termo</button></div>'}).join(""):
