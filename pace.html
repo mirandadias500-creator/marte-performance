@@ -3746,7 +3746,9 @@ var DZ_CURVA0=[["2026-12-04",41,61],["2026-12-07",50,136],["2026-12-12",14,157],
 function dzCfg(){var c=CFG.desafio||{};return {ref:c.ref||"2026-12",valor:c.valor!=null?+c.valor:380,hist:c.hist!=null?+c.hist:255,gap:c.gap!=null?+c.gap:125,sab:!!c.sab,fim:c.fim||"2026-12-18",
   part:Array.isArray(c.part)?c.part.slice():(CFG.consultores.grad||[]).filter(function(n){return !isUni(n)&&!/^gisele/i.test(String(n).trim())}),curva:Array.isArray(c.curva)&&c.curva.length?c.curva:DZ_CURVA0}}
 try{var _pm=localStorage.getItem("pace-pm");STATE.pm=_pm==="desafio"||_pm==="curva"?_pm:"mes"}catch(e){STATE.pm="mes"}
-var PM_OK=false;function pmOkSt(r){return r.elig&&isOk(r)&&!/winback/.test(low(r.st||""))}  /* Curva/Desafio: só Cursando ou Pronta para refletir, pela data da matrícula */
+var PM_OK=false;
+function pmOkDt(r){var H=r.stH||[];for(var i=0;i<H.length;i++){var k=stCat(H[i].para);if((k==="cursando"||k==="aguard")&&H[i].em){var d=new Date(String(H[i].em).replace(" ","T"));if(!isNaN(d))return day0(d)}}
+  if(r.src&&r.src.em){var d2=new Date(String(r.src.em).replace(" ","T"));if(!isNaN(d2))return day0(d2)}return r.t?day0(r.t):null}  /* dia em que a matrícula entrou no painel como OK */function pmOkSt(r){return r.elig&&isOk(r)&&!/winback/.test(low(r.st||""))}  /* Curva/Desafio: só Cursando ou Pronta para refletir, pelo dia em que entrou como OK */
 function pmDias(ym,sab,ate){var p=ym.split("-"),a=[],d=new Date(+p[0],+p[1]-1,1),e=new Date(+p[0],+p[1],0);if(ate){var ae=pd(ate);if(ae&&ae<e)e=ae}for(;d<=e;d=addD(d,1)){var ok=isBiz(d)||(sab&&d.getDay()===6&&!FER[dkey(d)]);a.push({d:new Date(d),k:dkey(d),at:ok})}return a}
 /* data da 1ª atualização para Cursando: histórico de status → senão a 1ª identificação na importação (marcada) */
 function pmCurs(r){var H=r.stH||[];for(var i=0;i<H.length;i++){if(stCat(H[i].para)==="cursando"&&H[i].em){var d=new Date(String(H[i].em).replace(" ","T"));if(!isNaN(d))return {d:day0(d),f:"hist"}}}
@@ -3757,7 +3759,7 @@ function pmBase(X,soGrad){var f=STATE.f;return X.R.filter(function(r){var pn=soG
   return (!f.cons||r.c===f.cons)&&(!f.mod||r.mod===f.mod)&&(!f.curso||r.curso===f.curso)&&(!f.canal||r.canal===f.canal)&&(!f.origem||r.origem===f.origem)})}
 function pmSerie(B,dias){var ix={};dias.forEach(function(x,i){ix[x.k]=i});var n=dias.length,prod=new Array(n).fill(0),upd=new Array(n).fill(0),cons=new Array(n).fill(0),ident=0;
   B.forEach(function(r){if(r.t&&pmProd(r)&&ix[dkey(r.t)]!=null)prod[ix[dkey(r.t)]]++;
-    if(PM_OK){if(r.t&&pmOkSt(r)&&ix[dkey(r.t)]!=null)cons[ix[dkey(r.t)]]++}else if(pmValida(r)&&r.pay&&ix[dkey(r.pay)]!=null)cons[ix[dkey(r.pay)]]++;
+    if(PM_OK){if(pmOkSt(r)){var od=pmOkDt(r);if(od&&ix[dkey(od)]!=null)cons[ix[dkey(od)]]++}}else if(pmValida(r)&&r.pay&&ix[dkey(r.pay)]!=null)cons[ix[dkey(r.pay)]]++;
     if(r.elig&&r.stk==="cursando"){var c=pmCurs(r);if(c&&ix[dkey(c.d)]!=null){upd[ix[dkey(c.d)]]++;if(c.f==="ident")ident++}}});
   return {prod:prod,upd:upd,cons:cons,ident:ident}}
 /* números de acompanhamento (unidade ou consultor) para uma meta mensal */
@@ -3834,7 +3836,7 @@ function pmSecDesafio(X){var C=dzCfg(),dias=pmDias(C.ref,C.sab,C.fim),ini=dias[0
   try{
   var oU=pmCalc(C.valor,Ball,dias,hoje);oU.pend=dzPend(Ball,dias);
   var proj=oU.dec+(oU.iH>=0&&oU.iH<dias.length&&dias[oU.iH].at?1:0),projV=proj?Math.round(oU.real/proj*oU.tot):null;
-  var h='<section class="pm-sec dz" id="pm-dz"><div class="pm-h"><div><h2>🔥 PACE Desafio · Recuperação YoY · '+ddmm(ini)+' a '+ddmm(fim)+'</h2><p>Somente Graduação · '+(f.cons?'<b>'+esc(f.cons)+'</b>':'Unidade completa')+' · conta só status OK (Cursando ou Pronta para refletir) pela data da matrícula · '+oU.tot+' dias de atuação</p></div>'+
+  var h='<section class="pm-sec dz" id="pm-dz"><div class="pm-h"><div><h2>🔥 PACE Desafio · Recuperação YoY · '+ddmm(ini)+' a '+ddmm(fim)+'</h2><p>Somente Graduação · '+(f.cons?'<b>'+esc(f.cons)+'</b>':'Unidade completa')+' · conta só status OK (Cursando ou Pronta para refletir) pelo dia em que entrou como OK · '+oU.tot+' dias de atuação</p></div>'+
     '<div class="pm-act">'+(gest?'<button class="pm-btn or" id="dz-cfg" type="button">⚙ Configurar desafio</button>':'')+'</div></div>';
   if(f.prod&&f.prod!=="Graduação")h+='<p class="pm-note" style="margin:0 0 10px">ⓘ O PACE Desafio vale só para Graduação: o filtro de produto foi ignorado nesta visão.</p>';
   if(!f.cons){
@@ -3865,7 +3867,7 @@ function pmCompDia(dias,ant,atu,iH,fimD){var n=dias.length,W=960,H=240,L=34,Rm=1
     if(b){g+='<rect x="'+(cx+1)+'" y="'+y(b)+'" width="'+bw+'" height="'+(y(0)-y(b))+'" rx="2" fill="#F97316"><title>'+ddmm(x.d)+' · ano atual: '+b+'</title></rect><text x="'+(cx+bw/2+1)+'" y="'+(y(b)-3)+'" font-size="9.5" font-weight="800" text-anchor="middle" fill="#C2410C">'+b+'</text>'}
     g+='<text x="'+cx+'" y="'+(H-Bm+14)+'" font-size="9.5" text-anchor="middle" fill="'+(hj?"#EA580C":"#6B6580")+'" font-weight="'+(hj?800:600)+'">'+x.d.getDate()+'</text>'});
   g+='<line x1="'+L+'" x2="'+(W-Rm)+'" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#E7DCD2"/>';
-  return '<div class="pm-chart"><h3>Dia a dia · ano anterior × ano atual</h3><p class="sub">Ano anterior = curva de dezembro/2025 que você enviou · Ano atual = matrículas com status OK feitas no dia</p><div class="pm-leg"><span><i style="background:#94A3B8"></i>Ano anterior (dez/2025)</span><span><i style="background:#F97316"></i>Ano atual (dez/2026)</span></div><div class="pm-scroll"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Ano anterior × ano atual por dia">'+g+'</svg></div></div>'}
+  return '<div class="pm-chart"><h3>Dia a dia · ano anterior × ano atual</h3><p class="sub">Ano anterior = curva de dezembro/2025 que você enviou · Ano atual = matrículas que entraram no painel como OK (Cursando ou Pronta para refletir) no dia</p><div class="pm-leg"><span><i style="background:#94A3B8"></i>Ano anterior (dez/2025)</span><span><i style="background:#F97316"></i>Ano atual (dez/2026)</span></div><div class="pm-scroll"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Ano anterior × ano atual por dia">'+g+'</svg></div></div>'}
 function pmSecCurva(X){var C=dzCfg(),dias=pmDias(C.ref,C.sab),fimD=pd(C.fim),hoje=day0(TODAY),Ball=pmBase(X,true),f=STATE.f;PM_OK=true;
   try{var S=pmSerie(Ball,dias),iH=-1;dias.forEach(function(x,i){if(x.k===dkey(hoje))iH=i});if(hoje>dias[dias.length-1].d)iH=dias.length-1;
   var cv=pmCurva(C,dias,S.cons,iH,fimD),iC=Math.max(0,iH),real=iH<0?0:cv.R[iC]||0,hAc=iH<0?0:cv.H[iC],pAc=iH<0?0:cv.P[iC],gapAt=C.gap-(real-hAc),dif=real-hAc;
@@ -3874,9 +3876,9 @@ function pmSecCurva(X){var C=dzCfg(),dias=pmDias(C.ref,C.sab),fimD=pd(C.fim),hoj
   var tab='<div class="pm-tw"><table class="pm-tb"><thead><tr><th>Data</th><th>Ano anterior</th><th>Ano atual</th><th>Diferença</th><th>Acum. ano anterior</th><th>Acum. ano atual</th><th>Plano acumulado</th></tr></thead><tbody>'+
     dias.map(function(x,i){if(!ant[i]&&!(i<=iH&&S.cons[i])&&i!==iH)return '';var at=i<=iH?S.cons[i]:null,df=at==null?null:at-ant[i];
       return '<tr><td><b>'+ddmm(x.d)+'</b> <span class="pc">'+DOW[x.d.getDay()].slice(0,3)+'</span></td><td>'+nf(ant[i])+'</td><td>'+(at==null?"—":nf(at))+'</td><td style="color:'+(df==null?"#8A849C":df>=0?"#15803D":"#DC2626")+'">'+(df==null?"—":(df>0?"+":"")+nf(df))+'</td><td>'+nf(cv.H[i])+'</td><td>'+(cv.R[i]==null?"—":nf(cv.R[i]))+'</td><td>'+nf(cv.P[i])+'</td></tr>'}).join("")+'</tbody></table></div>';
-  return '<section class="pm-sec dz" id="pm-curva"><div class="pm-h"><div><h2>📈 Curva de Dezembro · Ano anterior × Ano atual</h2><p>Somente Graduação · '+(f.cons?'<b>'+esc(f.cons)+'</b>':'Unidade completa')+' · Ano atual = só status OK (Cursando ou Pronta para refletir), pela data da matrícula</p></div></div>'+
+  return '<section class="pm-sec dz" id="pm-curva"><div class="pm-h"><div><h2>📈 Curva de Dezembro · Ano anterior × Ano atual</h2><p>Somente Graduação · '+(f.cons?'<b>'+esc(f.cons)+'</b>':'Unidade completa')+' · Ano atual = só status OK (Cursando ou Pronta para refletir), pelo dia em que entrou como OK</p></div></div>'+
     '<div class="pm-cards">'+pmK("Ano anterior até hoje",nf(hAc),"dez/2025 acumulado")+pmK("Ano atual até hoje",nf(real),"dez/2026 · status OK","hl")+pmK("Diferença",(dif>=0?"+":"−")+nf(Math.abs(dif)),dif>=0?"acima do ano anterior":"abaixo do ano anterior",dif>=0?"kpos":"kneg")+
-      pmK("Hoje · ano anterior",nf(antHoje),"entrou neste dia em 2025")+pmK("Hoje · ano atual",nf(hojeOk),"status OK hoje","or")+
+      pmK("Hoje · ano anterior",nf(antHoje),"entrou neste dia em 2025")+pmK("Hoje · ano atual",nf(hojeOk),"entraram como OK hoje","or")+
       pmK("Plano até hoje",nf(pAc),real>=pAc?"à frente: +"+nf(real-pAc):"abaixo: −"+nf(pAc-real),real>=pAc?"kpos":"kneg")+
       pmK("GAP inicial",nf(C.gap),"queda acumulada YoY","or")+pmK("GAP atualizado",gapAt<=0?"Zerado ✓":nf(gapAt),nf(C.gap)+" − diferença acumulada",gapAt<=0?"kpos":"or")+'</div>'+
     pmCompDia(dias,ant,S.cons,iH,fimD)+cv.html+tab+
@@ -3906,7 +3908,7 @@ function pmPos(){document.body.classList.remove("pmdz");if(STATE.tab==="vel"||ST
   nav.parentNode.insertBefore(fg,nav.nextSibling);
   fg.querySelectorAll("[data-pm]").forEach(function(b){b.onclick=function(){STATE.pm=b.getAttribute("data-pm");try{localStorage.setItem("pace-pm",STATE.pm)}catch(e){}render()}});
   var ref=fl;var nx=fl.nextElementSibling;while(nx&&(nx.id==="imp"||nx.classList.contains("imp")||nx.classList.contains("banner"))){ref=nx;nx=nx.nextElementSibling}
-  var box=document.createElement("div");try{box.innerHTML=pm==="desafio"?pmSecDesafio(X):pm==="curva"?pmSecCurva(X):pmSecMes(X)}catch(e){console.error(e);box.innerHTML='<p class="pm-note">Não foi possível montar o acompanhamento: '+esc(e.message)+'</p>'}
+  var box=document.createElement("div");try{box.innerHTML=pm==="desafio"?pmSecDesafio(X):pm==="curva"?pmSecCurva(X):""}catch(e){console.error(e);box.innerHTML='<p class="pm-note">Não foi possível montar o acompanhamento: '+esc(e.message)+'</p>'}
   [].slice.call(box.children).forEach(function(sx){ref.parentNode.insertBefore(sx,ref.nextSibling);ref=sx});
   var cb=byId2("dz-cfg");if(cb)cb.onclick=dzModal}
 var _r36=render;render=function(){_r36.apply(this,arguments);try{pmPos()}catch(e){console.error(e)}};
@@ -3926,10 +3928,10 @@ var _mp38=metaPer;metaPer=function(esc,cons,pk,per,D,cat){if(dzOn()&&pk==="grad"
 var _pm38=pMeta;pMeta=function(per,D,cat,c,pk){if(dzOn()&&(pk||pkOf(STATE.f.prod))==="grad"&&(cat==="Hunter"||cat==="Mídia")){var C=dzCfg(),dist=dzDistrib(C),tot=c?(dist[c]!=null?dist[c]:0):C.valor,v=Math.round(dzEscala(tot,per,D)),hh=Math.round(v*dzHunterShare());
     return cat==="Hunter"?hh:v-hh}
   return _pm38.apply(this,arguments)};
-/* contagem do desafio: Cursando ou Pronta para refletir, pela data da matrícula, de 01/12 até a data final; só Graduação */
+/* contagem do desafio: Cursando ou Pronta para refletir, pelo dia em que entrou como OK, de 01/12 até a data final; só Graduação */
 var _norm38=norm;norm=function(r){var n=_norm38(r);if(!DZ_RUN)return n;var J=dzJanela();
-  if(n.prod!=="Graduação"||!n.t||day0(n.t)<J.ini||day0(n.t)>J.fim){n.t=null;return n}
-  n.pay=day0(n.t);if(n.stk==="aguard"){n.stk="cursando";n.dzRef=true}return n};
+  if(n.prod!=="Graduação"||!n.t){n.t=null;return n}var ok=n.elig!==false&&(n.stk==="cursando"||n.stk==="aguard"),dt=ok?pmOkDt(n):day0(n.t);
+  if(!dt||dt<J.ini||dt>J.fim){n.t=null;return n}n.pay=dt;if(n.stk==="aguard"){n.stk="cursando";n.dzRef=true}return n};
 var _cmp38=compute;compute=function(){if(!dzOn())return _cmp38.apply(this,arguments);DZ_RUN=true;var X;try{X=_cmp38.apply(this,arguments)}finally{DZ_RUN=false}(X.R||[]).forEach(function(r){if(r.dzRef)r.stk="aguard"});return X};
 var _mm38=pmMetaMes;pmMetaMes=function(X,D){DZ_RAW=true;try{return _mm38(X,D)}finally{DZ_RAW=false}};
 /* na flag Desafio, os rótulos "Meta oficial" do PACE viram "Meta Desafio" */
