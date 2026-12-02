@@ -3936,6 +3936,30 @@ var _mm38=pmMetaMes;pmMetaMes=function(X,D){DZ_RAW=true;try{return _mm38(X,D)}fi
 var _pos38=pmPos;pmPos=function(){_pos38();if(STATE.pm!=="desafio")return;var app=document.getElementById("app"),dz=byId2("pm-dz");if(!app||!dz)return;
   var w=document.createTreeWalker(app,NodeFilter.SHOW_TEXT,null),n,on=false;while((n=w.nextNode())){if(!on){if(dz.compareDocumentPosition(n)&Node.DOCUMENT_POSITION_FOLLOWING&&!dz.contains(n))on=true;else continue}
     if(/Meta oficial|meta oficial/.test(n.nodeValue))n.nodeValue=n.nodeValue.replace(/Meta oficial/g,"Meta Desafio").replace(/meta oficial/g,"meta do Desafio")}};
+/* ===== v40 · OCULTAR CONSULTOR DO PACE (férias, afastamento) · chavinha em cima do nome · só o gestor altera ===== */
+(function(){if(document.getElementById("css-oc"))return;var st=document.createElement("style");st.id="css-oc";st.textContent=
+ '.oc-sw{display:inline-flex;align-items:center;gap:5px;margin:0 0 3px;padding:1px 7px 1px 3px;border-radius:999px;border:1px solid #E4E0F0;background:#fff;font-size:9.5px;font-weight:800;letter-spacing:.3px;color:#6B6580;cursor:pointer;line-height:16px;text-transform:uppercase}'+
+ '.oc-sw i{width:22px;height:12px;border-radius:99px;background:#22A55A;position:relative;flex:none;transition:background .15s}.oc-sw i:after{content:"";position:absolute;top:2px;left:12px;width:8px;height:8px;border-radius:50%;background:#fff;transition:left .15s}'+
+ '.oc-sw:hover{border-color:#C4B5FD}.oc-sw:hover i{background:#9CA3AF}.oc-sw:hover i:after{left:2px}.who .nm .oc-sw{display:flex;width:max-content}'+
+ '.oc-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;padding:8px 12px;border-radius:12px;background:#F8F7FB;border:1px dashed #D9D3EA;font-size:12.5px;color:#4B4560}'+
+ '.oc-bar b{font-weight:800}.oc-ch{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid #E4E0F0;border-radius:999px;padding:3px 4px 3px 10px;font-weight:700}'+
+ '.oc-ch button{border:0;border-radius:999px;background:#EDE9FE;color:#5B21B6;font-weight:800;font-size:11px;padding:3px 9px;cursor:pointer}.oc-ch button:hover{background:#DDD6FE}';
+ document.head.appendChild(st)})();
+function ocultos(){return Array.isArray(CFG.ocultos)?CFG.ocultos:[]}
+function ocSet(c,on){var L=ocultos().filter(function(x){return x!==c});if(on)L.push(c);CFG.ocultos=L;
+  STATE.msg={up:1,html:on?"<b>"+esc(c)+"</b> foi ocultado(a) do PACE. As matrículas continuam somando no total da Unidade.":"<b>"+esc(c)+"</b> voltou para o PACE."};render()}
+var _cmp40=compute;compute=function(){var X=_cmp40.apply(this,arguments),H=ocultos();
+  if(H.length&&!STATE.f.cons)["pg","pp","pf"].forEach(function(k){if(X[k]&&X[k].rows)X[k].rows=X[k].rows.filter(function(x){return H.indexOf(x.c)<0})});return X};
+var _dd40=dzDistrib;dzDistrib=function(C){var H=ocultos();if(H.length){C=Object.assign({},C,{part:C.part.filter(function(c){return H.indexOf(c)<0})})}return _dd40(C)};
+var _pos40=pmPos;pmPos=function(){_pos40();if(STATE.tab&&STATE.tab!=="pace")return;var app=document.getElementById("app");if(!app)return;var gest=arGestor(),H=ocultos();
+  var nmTxt=function(nm){for(var k=0;k<nm.childNodes.length;k++){if(nm.childNodes[k].nodeType===3)return nm.childNodes[k].nodeValue.trim()}return ""};
+  if(H.length&&!STATE.f.cons)app.querySelectorAll("table.rt .who .nm").forEach(function(nm){if(H.indexOf(nmTxt(nm))>=0){var tr=nm.closest("tr");if(tr)tr.remove()}});
+  if(gest)app.querySelectorAll("table.rt .who .nm").forEach(function(nm){if(nm.querySelector(".oc-sw"))return;var c="";for(var k=0;k<nm.childNodes.length;k++){if(nm.childNodes[k].nodeType===3){c=nm.childNodes[k].nodeValue.trim();break}}
+    if(!c||isUni(c))return;var b=document.createElement("button");b.type="button";b.className="oc-sw";b.title="Ocultar "+c+" do PACE (férias, afastamento)";b.innerHTML="<i></i>ocultar";
+    b.onclick=function(e){e.stopPropagation();e.preventDefault();ocSet(c,true)};nm.insertBefore(b,nm.firstChild)});
+  if(H.length){var t=app.querySelector("table.rt");if(t){var bar=document.createElement("div");bar.className="oc-bar";
+    bar.innerHTML='<span>🙈 <b>Fora do PACE:</b></span>'+H.map(function(c){return '<span class="oc-ch">'+esc(c)+(gest?'<button type="button" data-oc="'+esc(c)+'">mostrar</button>':'')+'</span>'}).join("")+'<span style="color:#8A849C">· as matrículas continuam somando no total da Unidade</span>';
+    var tb=t.closest(".tbl")||t;tb.parentNode.insertBefore(bar,tb);bar.querySelectorAll("[data-oc]").forEach(function(b){b.onclick=function(){ocSet(b.getAttribute("data-oc"),false)}})}}};
 
 render();
 };
