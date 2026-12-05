@@ -281,6 +281,11 @@ table.t{width:100%;border-collapse:separate;border-spacing:0;font-size:13.5px}
 .fq-c{display:flex;align-items:center;gap:8px;min-width:0;font-size:13px;font-weight:700}.fq-c span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fq-c small{display:block;font-weight:600;color:var(--mu);font-size:11.5px}
 .fq-d b{display:block;font-size:13.5px}.fq-d .vel{color:#DC2626}.fq-d small{color:var(--mu);font-size:11.5px}.fq-a{display:flex;gap:6px;align-items:center;justify-content:flex-end}
 @media(max-width:900px){.fq{grid-template-columns:1fr 1fr}.fq-s{display:none}.fq-a{grid-column:1/-1}.fq-k{grid-template-columns:1fr 1fr}}
+.nsq-ch{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.nsb{color:#DC2626!important}.nsb:hover{background:#FEF2F2!important}.ns-f h2{margin:0 0 12px;font-size:16px}.ns-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr);gap:12px}.ns-ach{font-size:12px;margin-top:6px}.ns-ach svg{width:14px;height:14px;vertical-align:-2px}.ns-ach .wrn{color:#B45309;font-weight:700}
+.ns-up{display:flex;align-items:center;gap:8px;border:2px dashed var(--bd2);border-radius:12px;padding:10px 12px;cursor:pointer;color:var(--mu);font-size:13px;font-weight:600;min-height:44px}.ns-up.on,.ns-up:hover{border-color:var(--or);color:var(--or2);background:var(--orl)}.ns-up svg{width:18px;height:18px}
+.ns-l{display:flex;flex-direction:column;gap:8px}.ns-i{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 150px minmax(0,1.5fr) auto;gap:10px;align-items:center;background:#fff;border:1px solid var(--bd);border-left:4px solid #DC2626;border-radius:12px;padding:10px 12px}.ns-i.off{border-left-color:var(--bd2);opacity:.75}
+.ns-n b{display:block}.ns-n span,.ns-m small,.ns-o small{display:block;font-size:11.5px;color:var(--mu)}.ns-m{font-size:13px;font-weight:700}.ns-o{font-size:12.5px}.ns-o .okt{color:#15803D;font-weight:700}.ns-a{display:flex;gap:6px;align-items:center}
+@media(max-width:900px){.ns-g,.ns-i{grid-template-columns:1fr}}
 .tl-w{max-width:none}
 .tl-w{max-width:720px;margin:4px auto 0;width:100%}
 .tl-h{display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mu);padding:0 6px 8px}.tl-h span{display:inline-flex;align-items:center;gap:6px}.tl-h svg{width:14px;height:14px;color:var(--ok,#16A34A)}.tl-h b{font-size:12px;color:var(--tx);background:#fff;border:1px solid var(--bd);border-radius:999px;padding:1px 9px;letter-spacing:0}
@@ -496,6 +501,14 @@ button.kpi:hover,.rc:hover,.cc:hover,.vdoc:hover,.qa button:not(.pri):hover,.tc:
 @media (max-width:1180px){.rc.cp{grid-template-columns:1fr 1fr!important}.rc.cp .acts{grid-column:1/-1!important;flex-wrap:wrap}}
 @media (max-width:640px){.rc.cp{grid-template-columns:1fr!important}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.fq-w{display:inline-block;margin-top:3px;font-size:11.5px;font-weight:600;color:#B45309;background:#FEF3C7;border-radius:6px;padding:2px 7px}
+.fq-cf{border:1px solid var(--line,#E5E7EB);border-radius:14px;padding:12px 14px;margin:0 0 14px;background:#fff;font-size:13.5px}
+.fq-cf.alerta{border-color:#FCD34D;background:#FFFBEB}.fq-cf.ok{border-color:#A7F3D0;background:#F0FDF4}
+.fq-cfh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.fq-cfh>span{flex:1;min-width:220px}.fq-cfh small{display:block;color:#6B7280;margin-top:2px}
+.fq-cfh .i{width:20px;height:20px}.fq-cf.alerta .fq-cfh>.i{color:#B45309}.fq-cf.ok .fq-cfh>.i{color:#039855}.fq-cf b.ok{color:#039855}.fq-cf b.pn{color:#D92D20}
+.fq-cfl{margin-top:10px;display:grid;gap:6px}.fq-cfl>div{display:grid;grid-template-columns:1.4fr 1fr 1fr 2fr;gap:8px;align-items:center;background:#fff;border-radius:10px;padding:8px 10px;border:1px solid #FDE68A}
+.fq-cfl em{font-style:normal;color:#92400E;font-weight:600;font-size:12.5px}
+@media(max-width:700px){.fq-cfl>div{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
@@ -631,6 +644,12 @@ function apiSupabase(){
     lancar:async function(ids){return ck(await sb.rpc("docs_lancar",{p_ids:ids}))},
     desfazer:async function(id){return ck(await sb.rpc("docs_desfazer_etapa",{p_id:id}))},
     validarBase:async function(fid,acao){ck(await sb.rpc("docs_validar_base",{p_forms:fid,p_acao:acao}))},
+    nsRegistrar:async function(cpf,obs,b64,mime){return ck(await sb.rpc("docs_nao_seguira_registrar",{p_cpf:cpf,p_obs:obs||null,p_print:b64||null,p_mime:mime||null}))},
+    nsLista:async function(){return ck(await sb.rpc("docs_nao_seguira_lista"))||[]},
+    nsPrint:async function(id){return ck(await sb.rpc("docs_nao_seguira_print",{p_id:id}))},
+    nsDesfazer:async function(id){ck(await sb.rpc("docs_nao_seguira_desfazer",{p_id:id}))},
+    conferir:async function(){return ck(await sb.rpc("docs_pace_conferir"))},
+    reenviar:async function(){return ck(await sb.rpc("docs_pace_reenviar"))},
     carteira:async function(cid){return ck(await sb.rpc("docs_carteira",{p_consultor:cid||null}))},
     salvarConsultor:async function(c){if(c.id)ck(await sb.from("docs_consultores").update({nome:c.nome,foto_url:c.foto_url||null,ativo:c.ativo}).eq("id",c.id));else ck(await sb.from("docs_consultores").insert({nome:c.nome,foto_url:c.foto_url||null}))},
     salvarCurso:async function(c){if(c.id)ck(await sb.from("docs_cursos").update({nome:c.nome,ativo:c.ativo}).eq("id",c.id));else ck(await sb.from("docs_cursos").upsert({nome:c.nome},{onConflict:"nome",ignoreDuplicates:true}))},
@@ -721,6 +740,13 @@ function apiDemo(){
     desfazer:async function(id){need(["gestor"]);var e=doc(id).docs_etapas,a=clone(e),r;if(!e||!e.solicitada)throw new Error("Nada para desfazer.");
       if(e.lancada){Object.assign(e,{lancada:false,lan_em:null,lan_por:null,lan_lote:null});r="lançamento"}else if(e.dn){Object.assign(e,{dn:false,dn_em:null,dn_por:null,dn_ref:null,dn_lote:null});r="de acordo do DN"}else{Object.assign(e,{solicitada:false,sol_em:null,sol_por:null,sol_lote:null});r="solicitação"}
       h("docs_etapas",id,"update",a,clone(e));gv();return r},
+    nsRegistrar:async function(cpf,obs,b64,mime){need(["gestor","operador"]);var c=cpfDig(cpf);if(!cpfOk(c))throw new Error("CPF inválido. Confira os 11 números.");db.ns=db.ns||[];if(db.ns.some(function(n){return n.cpf===c&&!n.desfeito_em}))throw new Error("Este CPF já está em Matrículas que não seguirão.");
+      var F=db.forms.filter(function(f){return f.cpf===c&&f.bolsa==="SIM"}),f=F[0]||{};F.forEach(function(x){x.validacao="dispensado"});var n={id:uuid(),cpf:c,aluno_nome:f.aluno_nome||null,consultor:f.consultor||null,curso:f.curso||null,obs:obs||null,b64:b64||null,mime:mime||null,criado_em:new Date().toISOString(),criado_por:quem()};db.ns.unshift(n);gv();return {id:n.id,encontrados:F.length,aluno_nome:f.aluno_nome}},
+    nsLista:async function(){need(["gestor","operador"]);return (db.ns||[]).map(function(n){return {id:n.id,cpf:n.cpf,aluno_nome:n.aluno_nome,consultor:n.consultor,curso:n.curso,obs:n.obs,tem_print:!!n.b64,criado_em:n.criado_em,criado_por:n.criado_por,desfeito_em:n.desfeito_em||null,desfeito_por:n.desfeito_por||null,tem_termo:db.docs.some(function(d){return d.cpf===n.cpf&&!d.excluido})}})},
+    nsPrint:async function(id){var n=(db.ns||[]).filter(function(x){return x.id===id})[0];return n?{b64:n.b64,mime:n.mime}:null},
+    nsDesfazer:async function(id){need(["gestor","operador"]);var n=(db.ns||[]).filter(function(x){return x.id===id})[0];n.desfeito_em=new Date().toISOString();n.desfeito_por=quem();db.forms.forEach(function(f){if(f.cpf===n.cpf&&f.validacao==="dispensado")f.validacao=null});gv()},
+    conferir:async function(){need(["gestor","operador"]);return {controle_sim:db.forms.filter(function(f){return f.bolsa==="SIM"}).length,fora:[],ultimo_reenvio:new Date().toISOString()}},
+    reenviar:async function(){need(["gestor","operador"]);return {novos:0,atualizados:0,alertas:0,erros:0}},
     validarBase:async function(fid,acao){need(["gestor"]);var f=db.forms.filter(function(x){return x.id===fid})[0];h("docs_forms",fid,"validacao",{validacao:f.validacao||null,aluno_nome:f.aluno_nome},{validacao:acao,aluno_nome:f.aluno_nome});f.validacao=acao;f.validacao_em=new Date().toISOString();gv()},
     carteira:async function(cid){var c;if(pf()==="comercial")c=meuCons();else if(pf()==="gestor")c=db.consultores.filter(function(x){return x.id===cid})[0];else throw new Error("Acesso restrito.");
       if(!c)throw new Error("Consultor não vinculado ao seu acesso. Fale com o Coordenador.");
@@ -964,10 +990,10 @@ function ambsDoUsuario(){return Object.keys(AMB).filter(podeAmb)}
 var NAV={
   coordenador:[["Visão geral",[["dash","home","Visão estratégica"],["prod","chart","Produtividade da promotora"],["intel","pie","Inteligência comercial"]]],
     ["Bolsa Operação",[["sol","send","Central de solicitações","nPronta"],["dn","stamp","Aguardando de acordo do DN","nAgdnOwn"],["lan","rocket","Aguardando lançamento","nAglOwn"],["regant","hist","Regularizar bolsas anteriores"]]],
-    ["Documentos",[["fila","inbox","Termos a anexar","nFila"],["cob","phone","Central de cobrança","nPend"],["rev","alert","Revisão e validações","nRevTot"],["novo","upload","Anexar documento"],["biblio","book","Biblioteca documental"]]],
+    ["Documentos",[["fila","inbox","Termos a anexar","nFila"],["cob","phone","Central de cobrança","nPend"],["rev","alert","Revisão e validações","nRevTot"],["naoseg","x","Não seguirão"],["novo","upload","Anexar documento"],["biblio","book","Biblioteca documental"]]],
     ["Base e relatórios",[["imp","inbox","Importar base de Bolsa Operação"],["exp","sheet","Exportar Excel"],["portal","users","Portal do consultor"]]],
     ["Administração",[["acessos","shield","Gestão de acessos"],["hist","hist","Histórico e auditoria"],["cfg","cog","Consultores e cursos"]]]],
-  promotora:[["Operação",[["fila","inbox","Termos a anexar","nFila"],["pdash","home","Painel da promotora"],["cob","phone","Central de cobrança","nPend"],["novo","upload","Anexar novo termo"],["pcons","users","Performance por consultor"],["rev","alert","Documentos em revisão","nRevDocs"]]]]};
+  promotora:[["Operação",[["fila","inbox","Termos a anexar","nFila"],["pdash","home","Painel da promotora"],["cob","phone","Central de cobrança","nPend"],["novo","upload","Anexar novo termo"],["pcons","users","Performance por consultor"],["rev","alert","Documentos em revisão","nRevDocs"],["naoseg","x","Não seguirão"]]]]};
 
 /* ================= dados ================= */
 async function carregar(){var p=S.eu.perfil;
@@ -1003,7 +1029,7 @@ function derivar(){var X=cruzar(S.docs,S.forms),cp={};S.X=X;
     nAgdnOwn:vivos.filter(function(d){return d._et==="AGDN"&&et(d).solicitada}).length,nAglOwn:vivos.filter(function(d){return d._et==="AGL"&&et(d).dn}).length,
     alertas:alertas,diverg:diverg,nNovas:pend.filter(function(l){return l.novo}).length,nNovasBO:sim.filter(function(l){return l.novo}).length,nIncompl:sim.filter(function(l){return l.falta.length}).length,
     nSync:S.forms.filter(function(f){return f.fonte==="pace"}).length,ultSync:ultS||null,nHist:S.forms.filter(function(f){return f.hist_sol}).length,
-    nRevDocs:revDocs.length,nFila:X.linhas.filter(function(l){return l.sim&&!l.doc&&l.k==="PEN"}).length,nRevTot:revDocs.length+valid.length+alertas.length+diverg.length,ultImp:S.imps[0]||null};
+    nRevDocs:revDocs.length,nFila:X.linhas.filter(function(l){return l.sim&&!l.doc&&(l.k==="PEN"||l.k==="REV")}).length,nRevTot:revDocs.length+valid.length+alertas.length+diverg.length,ultImp:S.imps[0]||null};
   S.D.conf=S.D.nSim?S.D.nReg/S.D.nSim:null;S.D.pLan=S.D.nSim?S.D.nLan/S.D.nSim:null}
 function uniq(a){return a.filter(function(v,i){return v&&a.indexOf(v)===i}).sort(function(x,y){return x.localeCompare(y,"pt-BR")})}
 /* Pós-graduação (consultora Millena) fica fora dos painéis de consultores */
@@ -1311,7 +1337,7 @@ VIEWS.cob=function(M){var f=S.f,hoje=dkey(new Date()),P=S.X.linhas.filter(functi
       '<div class="tl3">'+(l.k==="PEN"?'<span class="st pen" title="Pendente de documento"><i></i>'+(dias===0?'Pendente hoje':dias!=null?'Pendente '+dias+'d':'Pendente')+'</span>':stBadge(l.k))+cobBadge(l.cobSt).replace("Ainda não contatado","Sem contato")+(l.prox?'<span class="st '+(atr?"pen":hj?"or":"na")+'" title="Próximo retorno">'+ic("cal")+dataBR(l.prox).slice(0,5)+'</span>':'')+'</div>'+
       '<div class="acts"><button class="ib" data-cc="'+i+'" type="button" title="Copiar CPF">'+ic("copy")+'</button><button class="ib" data-ct="'+i+'" type="button" title="Copiar telefone"'+(x.telefone?'':' disabled')+'>'+ic("phone")+'</button>'+
       (wa?'<a class="ib wa" href="'+wa+'" target="_blank" rel="noopener" title="Abrir WhatsApp">'+ic("wa")+'</a>':'<button class="ib wa" type="button" disabled title="Telefone inválido">'+ic("wa")+'</button>')+
-      '<button class="ib" data-fh="'+i+'" type="button" title="Histórico e ficha">'+ic("hist")+'</button><button class="ib" data-ed="'+i+'" type="button" title="Editar informações'+(l.falta.length?' · faltando: '+esc(l.falta.join(", ")):'')+'"'+(l.falta.length?' style="color:var(--or2);border-color:#FFD2B3"':'')+'>'+ic("edit")+'</button>'+(l.pend?'<button class="ib" data-rg="'+i+'" type="button" title="Registrar cobrança">'+ic("check")+'</button>':'')+(l.k==="PEN"?'<button class="btn sm pri" data-ax="'+i+'" type="button" title="Anexar termo">'+ic("upload")+'</button>':'')+'</div></div>'}).join("")+(L.length>lim?'<button class="btn" id="mais" type="button" style="align-self:center">Mostrar mais ('+(L.length-lim)+')</button>':''):vazio(P.length||S.forms.length?"Nenhum candidato com esses filtros.":"A base de Bolsa Operação ainda não foi importada pelo Coordenador.","checkc");
+      '<button class="ib" data-fh="'+i+'" type="button" title="Histórico e ficha">'+ic("hist")+'</button><button class="ib" data-ed="'+i+'" type="button" title="Editar informações'+(l.falta.length?' · faltando: '+esc(l.falta.join(", ")):'')+'"'+(l.falta.length?' style="color:var(--or2);border-color:#FFD2B3"':'')+'>'+ic("edit")+'</button>'+(l.pend?'<button class="ib" data-rg="'+i+'" type="button" title="Registrar cobrança">'+ic("check")+'</button>':'')+(l.k==="PEN"?'<button class="btn sm pri" data-ax="'+i+'" type="button" title="Anexar termo">'+ic("upload")+'</button><button class="ib nsb" data-nx="'+i+'" type="button" title="Aluno não seguirá">'+ic("x")+'</button>':'')+'</div></div>'}).join("")+(L.length>lim?'<button class="btn" id="mais" type="button" style="align-self:center">Mostrar mais ('+(L.length-lim)+')</button>':''):vazio(P.length||S.forms.length?"Nenhum candidato com esses filtros.":"A base de Bolsa Operação ainda não foi importada pelo Coordenador.","checkc");
   ligarGo(r);
   $$("[data-fst]",r).forEach(function(b){b.onclick=function(){var k=b.getAttribute("data-fst");S.f.fst=(S.f.fst===k&&EXTRA[k])?"":k;S.f.lim=0;VIEWS.cob(M)}});
   var t=null;$$("[data-ff]",r).forEach(function(s){var go=function(){S.f[s.getAttribute("data-ff")]=s.value;VIEWS.cob(M)};if(s.tagName==="INPUT"&&s.type!=="date")s.oninput=function(){clearTimeout(t);t=setTimeout(function(){go();var q=$('[data-ff="q"]');if(q){q.focus();q.setSelectionRange(q.value.length,q.value.length)}},320)};else s.onchange=go});
@@ -1322,7 +1348,8 @@ VIEWS.cob=function(M){var f=S.f,hoje=dkey(new Date()),P=S.X.linhas.filter(functi
   $$("[data-fh]",ls).forEach(function(b){b.onclick=function(){fichaLinha(L[+b.getAttribute("data-fh")])}});
   $$("[data-ed]",ls).forEach(function(b){b.onclick=function(){editarBase(L[+b.getAttribute("data-ed")])}});
   $$("[data-rg]",ls).forEach(function(b){b.onclick=function(){registrarCob(L[+b.getAttribute("data-rg")])}});
-  $$("[data-ax]",ls).forEach(function(b){b.onclick=function(){anexarRapido(L[+b.getAttribute("data-ax")].f)}})};
+  $$("[data-ax]",ls).forEach(function(b){b.onclick=function(){anexarRapido(L[+b.getAttribute("data-ax")].f)}});
+  $$("[data-nx]",ls).forEach(function(b){b.onclick=function(){naoSeguiraRapido(L[+b.getAttribute("data-nx")].f)}})};
 /* ================= anexo rápido: a promotora só escolhe o arquivo; os dados vêm do Controle de Matrículas ================= */
 function anexarRapido(f){var inp=document.createElement("input");inp.type="file";inp.accept="application/pdf,.pdf,image/*";inp.style.display="none";document.body.appendChild(inp);
   inp.onchange=function(){var file=inp.files[0];inp.remove();if(!file)return;
@@ -1360,7 +1387,7 @@ async function qaSalvar(it,m,ok,difCpf){var c=it.com,L=it.leitura,curso=S.cursos
     m.fechar();await recarregar(ok?"✓ Termo anexado e regularizado":"✓ Termo anexado · vai para revisão")}
   catch(e){$$("[data-qm]",m.el).forEach(function(x){x.disabled=false});qaPintar(it,m);var er=$("#qa-err",m.el);if(er){er.textContent=errMsg(e);er.classList.remove("hidden")}}}
 /* ================= Termos a anexar: fila automática (Controle × documentos, por CPF) ================= */
-function filaItens(){var h=new Date();return S.X.linhas.filter(function(l){return l.sim&&!l.doc&&l.k==="PEN"}).map(function(l){var f=l.f,dt=f.data_registro||f.criado_em,d=dt?new Date(String(dt).length===10?dt+"T12:00:00":dt):null;
+function filaItens(){var h=new Date();return S.X.linhas.filter(function(l){return l.sim&&!l.doc&&(l.k==="PEN"||l.k==="REV")}).map(function(l){var f=l.f,dt=f.data_registro||f.criado_em,d=dt?new Date(String(dt).length===10?dt+"T12:00:00":dt):null;
   return {l:l,f:f,d:d&&!isNaN(d)?d:null,dias:d&&!isNaN(d)?Math.max(0,Math.floor((h-d)/864e5)):null,chegou:f.criado_em?new Date(f.criado_em):null}})}
 function filaVisto(){try{return localStorage.getItem("docs_fila_visto_"+(S.eu&&S.eu.id||""))||""}catch(e){return ""}}
 function filaMarcar(){try{localStorage.setItem("docs_fila_visto_"+(S.eu&&S.eu.id||""),new Date().toISOString())}catch(e){}}
@@ -1372,11 +1399,12 @@ VIEWS.fila=function(M){var f=S.f,ord=f.ord||"rec",I=filaItens(),visto=filaVisto(
   var G=[["n","🆕 Novas · até 3 dias",function(x){return x.dias!=null&&x.dias<=3}],["s","Desta semana · 4 a 7 dias",function(x){return x.dias!=null&&x.dias>3&&x.dias<=7}],["a","⏳ Mais antigas · mais de 7 dias",function(x){return x.dias==null||x.dias>7}]];
   if(ord==="ant")G=G.slice().reverse();
   var cons=uniq(I.map(function(x){return nomeCons(x.f.consultor)}));
-  var linha=function(x){var i=L.indexOf(x),nv=x.chegou&&visto&&x.chegou.toISOString()>visto;return '<div class="fq'+(nv?" nova":"")+'"><div class="fq-n">'+(nv?'<span class="fq-tag">NOVA</span>':'')+'<b>'+esc(x.f.aluno_nome||"Nome não informado")+'</b><span class="mono">CPF '+esc(cpfFmt(x.f.cpf)||"—")+'</span></div>'+
+  var linha=function(x){var i=L.indexOf(x),nv=x.chegou&&visto&&x.chegou.toISOString()>visto;return '<div class="fq'+(nv?" nova":"")+'"><div class="fq-n">'+(nv?'<span class="fq-tag">NOVA</span>':'')+'<b>'+esc(x.f.aluno_nome||"Nome não informado")+'</b><span class="mono">CPF '+esc(cpfFmt(x.f.cpf)||"—")+'</span>'+(x.l.k==="REV"?'<span class="fq-w">⚠ '+esc(x.f.cpf_valido?(x.l.motivo||"Conferir dados"):"CPF inválido ou vazio no Controle · dá para anexar o termo mesmo assim")+'</span>':'')+'</div>'+
     '<div class="fq-c">'+av(nomeCons(x.f.consultor),fotoDe(nomeCons(x.f.consultor)),30)+'<span>'+esc(nomeCons(x.f.consultor)||"—")+'<small>'+esc(x.f.curso||"—")+'</small></span></div>'+
     '<div class="fq-d"><b class="'+(x.dias>7?"vel":"")+'">'+(x.dias==null?"—":x.dias===0?"hoje":"há "+x.dias+" dia"+(x.dias===1?"":"s"))+'</b><small>'+(x.d?dataBR(x.d.toISOString()):"")+'</small></div>'+
-    '<div class="fq-s">'+cobBadge(x.l.cobSt)+'</div><div class="fq-a"><button class="ib" type="button" data-ff="'+i+'" title="Ficha">'+ic("eye")+'</button><button class="btn pri" type="button" data-fa="'+i+'">'+ic("upload")+' Anexar termo</button></div></div>'};
+    '<div class="fq-s">'+cobBadge(x.l.cobSt)+'</div><div class="fq-a"><button class="ib" type="button" data-ff="'+i+'" title="Ficha">'+ic("eye")+'</button><button class="ib nsb" type="button" data-fn="'+i+'" title="Aluno não seguirá">'+ic("x")+'</button><button class="btn pri" type="button" data-fa="'+i+'">'+ic("upload")+' Anexar termo</button></div></div>'};
   var r=pg(M,ph("Documentos","Termos a anexar","Toda matrícula com Bolsa Operação no Controle que ainda não tem termo aparece aqui sozinha, conferida pelo CPF.")+
+    (gestorOp()?'<div id="fq-conf" class="fq-cf"><span class="spin" style="width:14px;height:14px;border-width:2px"></span> Conferindo Controle × DOCS…</div>':'')+
     (novas?'<div class="fq-av">'+ic("spark")+'<b>'+novas+' nova(s) Bolsa(s) Operação</b> chegaram desde a sua última visita.<button class="btn sm" type="button" id="fq-ok">Entendi</button></div>':'')+
     '<div class="fq-k"><div><small>Aguardando termo</small><b>'+I.length+'</b></div><div><small>Novas (até 3 dias)</small><b class="or">'+I.filter(G[ord==="ant"?2:0][2]).length+'</b></div><div><small>Mais de 7 dias</small><b class="pn">'+I.filter(function(x){return x.dias==null||x.dias>7}).length+'</b></div><div><small>Sem nenhum contato</small><b>'+I.filter(function(x){return !x.l.contatado}).length+'</b></div></div>'+
     '<div class="fq-bar"><div class="seg"><button type="button" data-ord="rec" class="'+(ord==="rec"?"on":"")+'">Mais recentes primeiro</button><button type="button" data-ord="ant" class="'+(ord==="ant"?"on":"")+'">Mais antigas primeiro</button></div>'+
@@ -1388,7 +1416,61 @@ VIEWS.fila=function(M){var f=S.f,ord=f.ord||"rec",I=filaItens(),visto=filaVisto(
   $$("[data-gt]",r).forEach(function(b){b.onclick=function(){var k=b.getAttribute("data-gt"),o=filaFechadas();o[k]=!o[k];try{localStorage.setItem("docs_fila_grupos",JSON.stringify(o))}catch(e){}b.parentNode.classList.toggle("fechado",!!o[k])}});
   $$("[data-fa]",r).forEach(function(b){b.onclick=function(){anexarRapido(L[+b.getAttribute("data-fa")].f)}});
   $$("[data-ff]",r).forEach(function(b){b.onclick=function(){fichaLinha(L[+b.getAttribute("data-ff")].l)}});
-  var ok=$("#fq-ok",r);if(ok)ok.onclick=function(){filaMarcar();VIEWS.fila(M)}};
+  $$("[data-fn]",r).forEach(function(b){b.onclick=function(){naoSeguiraRapido(L[+b.getAttribute("data-fn")].f)}});
+  var ok=$("#fq-ok",r);if(ok)ok.onclick=function(){filaMarcar();VIEWS.fila(M)};
+  if(gestorOp())filaConferir(M)};
+function gestorOp(){return !!(S.eu&&["gestor","operador"].indexOf(S.eu.perfil)>=0)}
+var _conf=null,_confEm=0;
+async function filaConferir(M,forcar){var el=$("#fq-conf");if(!el)return;
+  try{if(forcar||!_conf||Date.now()-_confEm>15000){_conf=await API.conferir();_confEm=Date.now()}}catch(e){el.innerHTML='<span class="pn">Não foi possível conferir agora: '+esc(errMsg(e))+'</span>';return}
+  el=$("#fq-conf");if(!el)return;var c=_conf,F=c.fora||[],ab=!!S.f.confAb;
+  el.className="fq-cf"+(F.length?" alerta":" ok");
+  el.innerHTML='<div class="fq-cfh">'+ic(F.length?"alert":"checkc")+'<span><b>Controle × DOCS</b> · '+c.controle_sim+' com Bolsa Operação "Sim" no Controle · '+(F.length?'<b class="pn">'+F.length+' fora da fila</b>':'<b class="ok">todas no DOCS</b>')+
+    '<small>Reenvio automático a cada 1 minuto'+(c.ultimo_reenvio?' · último: '+dataHora(c.ultimo_reenvio):'')+'</small></span>'+
+    (F.length?'<button class="btn sm" type="button" id="fq-cfv">'+(ab?"Ocultar":"Ver quais")+'</button>':'')+'<button class="btn sm pri" type="button" id="fq-re">'+ic("refresh")+' Reenviar agora</button></div>'+
+    (F.length&&ab?'<div class="fq-cfl">'+F.map(function(x){return '<div><b>'+esc(x.aluno_nome||"Sem nome")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf)||"vazio")+'</span><span>'+esc(nomeCons(x.consultor)||x.consultor||"—")+'</span><em>'+esc(x.motivo)+'</em></div>'}).join("")+'</div>':'');
+  var v=$("#fq-cfv",el);if(v)v.onclick=function(){S.f.confAb=!S.f.confAb;filaConferir(M)};
+  $("#fq-re",el).onclick=async function(){var b=this;b.disabled=true;b.innerHTML='<span class="spin" style="width:13px;height:13px;border-width:2px"></span> Reenviando…';
+    try{var r=await API.reenviar();var n=(r.novos||0)+(r.atualizados||0);toast(n?"✓ "+n+" matrícula(s) enviada(s) do Controle para o DOCS":r.erros?"⚠ "+r.erros+" com erro: veja o motivo na lista":"✓ Nada novo: tudo que dá para enviar já está no DOCS",r.erros&&!n);
+      _conf=null;await recarregar()}catch(e){toast(errMsg(e),1);b.disabled=false;b.innerHTML=ic("refresh")+' Reenviar agora'}}}
+/* ================= Matrículas que não seguirão (Coordenador) ================= */
+function nsArquivo(file){return new Promise(function(ok,no){if(!file)return ok(null);
+  if(/^image\//.test(file.type)){var u=URL.createObjectURL(file),im=new Image();im.onload=function(){var mx=1400,k=Math.min(1,mx/Math.max(im.width,im.height)),cv=document.createElement("canvas");cv.width=Math.round(im.width*k);cv.height=Math.round(im.height*k);cv.getContext("2d").drawImage(im,0,0,cv.width,cv.height);URL.revokeObjectURL(u);ok({b64:cv.toDataURL("image/jpeg",.82).split(",")[1],mime:"image/jpeg"})};im.onerror=function(){no(new Error("Não consegui abrir a imagem."))};im.src=u;return}
+  if(file.size>2.5*1024*1024)return no(new Error("PDF acima de 2,5 MB. Envie um print (imagem)."));var r=new FileReader();r.onload=function(){ok({b64:String(r.result).split(",")[1],mime:file.type||"application/pdf"})};r.onerror=function(){no(new Error("Não consegui ler o arquivo."))};r.readAsDataURL(file)})}
+function naoSeguiraRapido(f){var arq=null;
+  var m=modal(ic("x")+"Aluno não seguirá",'<div class="qa-al">'+av(f.aluno_nome||"?",null,42)+'<div><b>'+esc(f.aluno_nome||"Nome não informado")+'</b><span class="mono">CPF '+esc(cpfFmt(f.cpf)||"—")+' · '+esc(nomeCons(f.consultor)||"—")+'</span></div></div>'+
+    '<div class="nsq-ch">'+["Desistiu da matrícula","Foi para outra faculdade","Questão financeira","Não respondeu mais"].map(function(x){return '<button type="button" class="chip" data-nq="'+esc(x)+'">'+esc(x)+'</button>'}).join("")+'</div>'+
+    '<input class="in" id="nsq-obs" placeholder="Observação (opcional)" style="margin:8px 0">'+
+    '<label class="ns-up" id="nsq-up">'+ic("upload")+'<span id="nsq-t">Print da conversa (opcional) · clique ou arraste</span><input type="file" id="nsq-f" accept="image/*,application/pdf" hidden></label><p class="err-msg hidden" id="nsq-err"></p>',520,
+    '<button class="btn" type="button" data-n>Cancelar</button><button class="btn dng" type="button" data-s>'+ic("x")+' Confirmar · não seguirá</button>');
+  var o=$("#nsq-obs",m.el),up=$("#nsq-up",m.el),pega=function(x){if(x){arq=x;$("#nsq-t",m.el).textContent="📎 "+x.name}};
+  $$("[data-nq]",m.el).forEach(function(b){b.onclick=function(){o.value=b.getAttribute("data-nq");$$("[data-nq]",m.el).forEach(function(x){x.classList.toggle("on",x===b)})}});
+  $("#nsq-f",m.el).onchange=function(){pega(this.files[0])};up.ondragover=function(e){e.preventDefault();up.classList.add("on")};up.ondragleave=function(){up.classList.remove("on")};up.ondrop=function(e){e.preventDefault();up.classList.remove("on");pega(e.dataTransfer.files[0])};
+  m.el.querySelector("[data-n]").onclick=m.fechar;
+  m.el.querySelector("[data-s]").onclick=async function(){var b=this,er=$("#nsq-err",m.el);b.disabled=true;b.innerHTML='<span class="spin" style="width:16px;height:16px;border-width:2px"></span> Registrando…';
+    try{var a=await nsArquivo(arq);await API.nsRegistrar(f.cpf,o.value.trim(),a&&a.b64,a&&a.mime);m.fechar();await recarregar((f.aluno_nome||"Aluno")+" foi para Não seguirão")}
+    catch(e){b.disabled=false;b.innerHTML=ic("x")+" Confirmar · não seguirá";er.textContent=errMsg(e);er.classList.remove("hidden")}}}
+VIEWS.naoseg=async function(M){M.innerHTML='<div class="pg"><div class="carr"><span class="spin"></span>Carregando…</div></div>';var L;try{L=await API.nsLista()}catch(e){M.innerHTML='<div class="pg"><div class="err-msg">'+esc(/docs_nao_seguira/.test(errMsg(e))?"Rode primeiro o SQL do DOCS (versão 10) no Supabase.":errMsg(e))+'</div></div>';return}
+  var at=L.filter(function(n){return !n.desfeito_em}),dz=L.filter(function(n){return n.desfeito_em}),arq=null;
+  var r=pg(M,ph("Documentos","Matrículas que não seguirão","Aluno informou que não vai seguir. Nada é apagado: os documentos ficam guardados e o aluno sai da cobrança e da fila de termos.")+
+    '<div class="card ns-f"><h2>'+ic("plus")+'Registrar aluno que não seguirá</h2><div class="ns-g"><div class="q"><label class="lbl" for="ns-cpf">CPF do aluno</label><input class="in mono" id="ns-cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"><div class="ns-ach" id="ns-ach"></div></div>'+
+    '<div class="q"><label class="lbl" for="ns-obs">Observação <span class="mut">(opcional)</span></label><input class="in" id="ns-obs" placeholder="Ex.: aluno informou pelo WhatsApp que vai estudar em outra faculdade"></div>'+
+    '<div class="q"><span class="lbl">Print da conversa <span class="mut">(opcional)</span></span><label class="ns-up" id="ns-up">'+ic("upload")+'<span id="ns-upt">Clique ou arraste o print aqui</span><input type="file" id="ns-file" accept="image/*,application/pdf" hidden></label></div></div>'+
+    '<p class="err-msg hidden" id="ns-err"></p><button class="btn pri" type="button" id="ns-ok">'+ic("check")+' Registrar · aluno não seguirá</button></div>'+
+    '<div class="secao"><h2 class="sec-t">'+ic("x")+'Não seguirão <span class="mut">'+at.length+' aluno(s)</span></h2><div class="ns-l">'+(at.length?at.map(function(n,i){return '<div class="ns-i"><div class="ns-n"><b>'+esc(n.aluno_nome||"Não encontrado na base")+'</b><span class="mono">CPF '+esc(cpfFmt(n.cpf))+'</span></div><div class="ns-m">'+esc(nomeCons(n.consultor)||"—")+'<small>'+esc(n.curso||"")+'</small></div><div class="ns-m">'+dataHora(n.criado_em)+'<small>por '+esc(n.criado_por||"—")+'</small></div><div class="ns-o">'+(n.obs?esc(n.obs):'<span class="mut">sem observação</span>')+(n.tem_termo?'<small class="okt">termo guardado no DOCS</small>':'')+'</div><div class="ns-a">'+(n.tem_print?'<button class="btn sm" type="button" data-np="'+i+'">'+ic("eye")+' Print</button>':'<span class="mut" style="font-size:12px">sem print</span>')+'<button class="btn sm" type="button" data-nd="'+i+'" title="Volta para a cobrança">'+ic("undo")+' Desfazer</button></div></div>'}).join(""):vazio("Nenhum aluno registrado.","checkc"))+'</div></div>'+
+    (dz.length?'<details class="mais"><summary>'+ic("chevron")+' Desfeitos ('+dz.length+')</summary><div class="ns-l" style="margin-top:8px">'+dz.map(function(n){return '<div class="ns-i off"><div class="ns-n"><b>'+esc(n.aluno_nome||"—")+'</b><span class="mono">CPF '+esc(cpfFmt(n.cpf))+'</span></div><div class="ns-o">Desfeito por '+esc(n.desfeito_por||"—")+' · '+dataHora(n.desfeito_em)+'</div></div>'}).join("")+'</div></details>':''));
+  var cpf=$("#ns-cpf",r),ach=$("#ns-ach",r),fi=$("#ns-file",r),up=$("#ns-up",r),er=$("#ns-err",r);
+  cpf.oninput=function(){var d=cpfDig(cpf.value).slice(0,11);cpf.value=d.length===11?cpfFmt(d):d;if(d.length<11){ach.innerHTML="";return}
+    var F=S.forms.filter(function(f){return f.cpf===d&&f.bolsa==="SIM"});ach.innerHTML=F.length?'<span class="okt">'+ic("checkc")+' '+esc(F[0].aluno_nome||"—")+' · '+esc(nomeCons(F[0].consultor)||"—")+' · '+esc(F[0].curso||"")+'</span>':'<span class="wrn">CPF não encontrado na base de Bolsa Operação (pode registrar mesmo assim)</span>'};
+  var pega=function(f){if(!f)return;arq=f;$("#ns-upt",r).textContent="📎 "+f.name};fi.onchange=function(){pega(fi.files[0])};
+  up.ondragover=function(e){e.preventDefault();up.classList.add("on")};up.ondragleave=function(){up.classList.remove("on")};up.ondrop=function(e){e.preventDefault();up.classList.remove("on");pega(e.dataTransfer.files[0])};
+  $("#ns-ok",r).onclick=async function(){var b=this,d=cpfDig(cpf.value);er.classList.add("hidden");if(!cpfOk(d)){er.textContent="CPF inválido. Confira os 11 números.";er.classList.remove("hidden");return}
+    b.disabled=true;b.innerHTML='<span class="spin" style="width:16px;height:16px;border-width:2px"></span> Registrando…';
+    try{var a=await nsArquivo(arq),x=await API.nsRegistrar(d,$("#ns-obs",r).value.trim(),a&&a.b64,a&&a.mime);await recarregar((x.aluno_nome||cpfFmt(d))+" registrado(a) em Não seguirão"+(x.encontrados?"":" · CPF não estava na base"))}
+    catch(e){b.disabled=false;b.innerHTML=ic("check")+" Registrar · aluno não seguirá";er.textContent=errMsg(e);er.classList.remove("hidden")}};
+  $$("[data-np]",r).forEach(function(b){b.onclick=async function(){try{var p=await API.nsPrint(at[+b.getAttribute("data-np")].id);if(!p||!p.b64)return toast("Sem print.");var bin=atob(p.b64),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+    var url=URL.createObjectURL(new Blob([u8],{type:p.mime}));if(/^image/.test(p.mime))modal(ic("eye")+"Print da conversa",'<img src="'+url+'" alt="Print" style="max-width:100%;border-radius:12px;display:block;margin:auto">',760);else window.open(url,"_blank")}catch(e){toast(errMsg(e),1)}}});
+  $$("[data-nd]",r).forEach(function(b){b.onclick=async function(){var n=at[+b.getAttribute("data-nd")];if(!(await confirmar(ic("undo")+"Desfazer","<p>"+esc(n.aluno_nome||cpfFmt(n.cpf))+" volta para a cobrança e para a fila de termos.</p>","Desfazer")))return;try{await API.nsDesfazer(n.id);await recarregar("Desfeito: aluno voltou para a cobrança")}catch(e){toast(errMsg(e),1)}}})};
 function registrarCob(l){var x=l.f,st=null;
   var m=modal(ic("phone")+'Registrar cobrança','<div class="cand" style="box-shadow:none;border:0;padding:0;margin-bottom:16px"><div class="hd">'+av(x.aluno_nome,null,42)+'<div><b>'+esc(x.aluno_nome||"—")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf))+' · '+esc(telFmt(x.telefone)||"sem telefone")+' · '+esc(nomeCons(x.consultor)||"—")+'</span></div></div></div>'+
     '<span class="lbl">Retorno do candidato</span><div class="opts">'+COB.map(function(c){return '<button type="button" data-st="'+c[0]+'"><i style="background:'+c[2]+'"></i>'+c[1]+'</button>'}).join("")+'</div>'+
@@ -1865,7 +1947,7 @@ async function sincronizar(){if(!S.eu||document.querySelector(".acesso"))return;
   try{await carregar();if(podeSincronizar())desenhar();var nv=tinha?(S.forms||[]).filter(function(f){return !antes[f.id]&&f.bolsa==="SIM"}):[];
     if(nv.length)toast("🔔 "+nv.length+" nova(s) Bolsa(s) Operação chegaram do Controle: "+nv.slice(0,3).map(function(f){return primeiro(f.aluno_nome||"")||"—"}).join(", ")+(nv.length>3?"…":""))}catch(e){}}
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")sincronizar()});
-setInterval(sincronizar,20000);
+setInterval(sincronizar,15000);
 (async function(){
   if(DEMO)API=apiDemo();
   else{try{if(!window.supabase)await carregarScript(LIB.supabase);criarSb();API=apiSupabase()}
