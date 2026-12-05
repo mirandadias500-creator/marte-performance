@@ -509,6 +509,7 @@ button.kpi:hover,.rc:hover,.cc:hover,.vdoc:hover,.qa button:not(.pri):hover,.tc:
 .fq-cfl{margin-top:10px;display:grid;gap:6px}.fq-cfl>div{display:grid;grid-template-columns:1.4fr 1fr 1fr 2fr;gap:8px;align-items:center;background:#fff;border-radius:10px;padding:8px 10px;border:1px solid #FDE68A}
 .fq-cfl em{font-style:normal;color:#92400E;font-weight:600;font-size:12.5px}
 @media(max-width:700px){.fq-cfl>div{grid-template-columns:1fr 1fr}}
+body.quieto main *:not(.spin){animation:none!important}
 </style>
 </head>
 <body>
@@ -998,7 +999,7 @@ var NAV={
 /* ================= dados ================= */
 async function carregar(){var p=S.eu.perfil;
   if(p==="gestor"||p==="operador"){var r=await Promise.all([API.docs(),API.forms(),API.cobrancas(),API.imps(),API.consultores(),API.cursos(),API.fotosMp()]);
-    S.docs=r[0];S.forms=r[1];S.cob=r[2];S.imps=r[3];S.cons=r[4];S.cursos=r[5];FOTOS_MP=r[6]||{};
+    try{S.sig=JSON.stringify(r)}catch(e){S.sig=String(Math.random())}S.docs=r[0];S.forms=r[1];S.cob=r[2];S.imps=r[3];S.cons=r[4];S.cursos=r[5];FOTOS_MP=r[6]||{};
     S.cons.forEach(function(c){c.foto=fotoPor(c.login,c.mp_id,c.foto_url)});derivar()}
   S.carregado=true}
 function derivar(){var X=cruzar(S.docs,S.forms),cp={};S.X=X;
@@ -1054,7 +1055,7 @@ function ligarTopo(){$("#sair").onclick=sairDocs;
   $("#logo").onclick=function(){if(S.eu.perfil==="gestor"){S.amb=null;entrada()}else if(NAV[S.amb])ir(S.view)};
   var mb=$("#menu-b");if(mb)mb.onclick=function(){S.menu=!S.menu;$("#side").classList.toggle("aberto",S.menu)};
   $$(".side [data-v]").forEach(function(b){b.onclick=function(){S.menu=false;ir(b.getAttribute("data-v"),{})}})}
-function ir(v,f){if(f)S.f=Object.assign({},f);S.view=v;try{sessionStorage.setItem("docs_view",v)}catch(e){}desenhar();window.scrollTo(0,0)}
+function ir(v,f){document.body.classList.remove("quieto");if(f)S.f=Object.assign({},f);S.view=v;try{sessionStorage.setItem("docs_view",v)}catch(e){}desenhar();window.scrollTo(0,0)}
 var VIEWS={};
 async function desenhar(){
   if(!S.amb)return entrada();
@@ -1404,7 +1405,7 @@ VIEWS.fila=function(M){var f=S.f,ord=f.ord||"rec",I=filaItens(),visto=filaVisto(
     '<div class="fq-d"><b class="'+(x.dias>7?"vel":"")+'">'+(x.dias==null?"—":x.dias===0?"hoje":"há "+x.dias+" dia"+(x.dias===1?"":"s"))+'</b><small>'+(x.d?dataBR(x.d.toISOString()):"")+'</small></div>'+
     '<div class="fq-s">'+cobBadge(x.l.cobSt)+'</div><div class="fq-a"><button class="ib" type="button" data-ff="'+i+'" title="Ficha">'+ic("eye")+'</button><button class="ib nsb" type="button" data-fn="'+i+'" title="Aluno não seguirá">'+ic("x")+'</button><button class="btn pri" type="button" data-fa="'+i+'">'+ic("upload")+' Anexar termo</button></div></div>'};
   var r=pg(M,ph("Documentos","Termos a anexar","Toda matrícula com Bolsa Operação no Controle que ainda não tem termo aparece aqui sozinha, conferida pelo CPF.")+
-    (gestorOp()?'<div id="fq-conf" class="fq-cf"><span class="spin" style="width:14px;height:14px;border-width:2px"></span> Conferindo Controle × DOCS…</div>':'')+
+    (gestorOp()?'<div id="fq-conf" class="fq-cf">'+(_conf?'':'<span class="spin" style="width:14px;height:14px;border-width:2px"></span> Conferindo Controle × DOCS…')+'</div>':'')+
     (novas?'<div class="fq-av">'+ic("spark")+'<b>'+novas+' nova(s) Bolsa(s) Operação</b> chegaram desde a sua última visita.<button class="btn sm" type="button" id="fq-ok">Entendi</button></div>':'')+
     '<div class="fq-k"><div><small>Aguardando termo</small><b>'+I.length+'</b></div><div><small>Novas (até 3 dias)</small><b class="or">'+I.filter(G[ord==="ant"?2:0][2]).length+'</b></div><div><small>Mais de 7 dias</small><b class="pn">'+I.filter(function(x){return x.dias==null||x.dias>7}).length+'</b></div><div><small>Sem nenhum contato</small><b>'+I.filter(function(x){return !x.l.contatado}).length+'</b></div></div>'+
     '<div class="fq-bar"><div class="seg"><button type="button" data-ord="rec" class="'+(ord==="rec"?"on":"")+'">Mais recentes primeiro</button><button type="button" data-ord="ant" class="'+(ord==="ant"?"on":"")+'">Mais antigas primeiro</button></div>'+
@@ -1423,12 +1424,13 @@ function gestorOp(){return !!(S.eu&&["gestor","operador"].indexOf(S.eu.perfil)>=
 var _conf=null,_confEm=0;
 async function filaConferir(M,forcar){var el=$("#fq-conf");if(!el)return;
   try{if(forcar||!_conf||Date.now()-_confEm>15000){_conf=await API.conferir();_confEm=Date.now()}}catch(e){el.innerHTML='<span class="pn">Não foi possível conferir agora: '+esc(errMsg(e))+'</span>';return}
-  el=$("#fq-conf");if(!el)return;var c=_conf,F=c.fora||[],ab=!!S.f.confAb;
+  el=$("#fq-conf");if(!el)return;var c=_conf,F=c.fora||[],ab=!!S.f.confAb,hh;
   el.className="fq-cf"+(F.length?" alerta":" ok");
-  el.innerHTML='<div class="fq-cfh">'+ic(F.length?"alert":"checkc")+'<span><b>Controle × DOCS</b> · '+c.controle_sim+' Bolsas Operação a impactar · '+(F.length?'<b class="pn">'+F.length+' fora da fila</b>':'<b class="ok">todas no DOCS</b>')+
+  hh='<div class="fq-cfh">'+ic(F.length?"alert":"checkc")+'<span><b>Controle × DOCS</b> · '+c.controle_sim+' Bolsas Operação a impactar · '+(F.length?'<b class="pn">'+F.length+' fora da fila</b>':'<b class="ok">todas no DOCS</b>')+
     '<small>Reenvio automático a cada 1 minuto'+(c.ultimo_reenvio?' · último: '+dataHora(c.ultimo_reenvio):'')+'</small></span>'+
     (F.length?'<button class="btn sm" type="button" id="fq-cfv">'+(ab?"Ocultar":"Ver quais")+'</button>':'')+'<button class="btn sm pri" type="button" id="fq-re">'+ic("refresh")+' Reenviar agora</button></div>'+
     (F.length&&ab?'<div class="fq-cfl">'+F.map(function(x){return '<div><b>'+esc(x.aluno_nome||"Sem nome")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf)||"vazio")+'</span><span>'+esc(nomeCons(x.consultor)||x.consultor||"—")+'</span><em>'+esc(x.motivo)+'</em></div>'}).join("")+'</div>':'');
+  if(el.getAttribute("data-h")===hh)return;el.setAttribute("data-h",hh);el.innerHTML=hh;
   var v=$("#fq-cfv",el);if(v)v.onclick=function(){S.f.confAb=!S.f.confAb;filaConferir(M)};
   $("#fq-re",el).onclick=async function(){var b=this;b.disabled=true;b.innerHTML='<span class="spin" style="width:13px;height:13px;border-width:2px"></span> Reenviando…';
     try{var r=await API.reenviar();var n=(r.novos||0)+(r.atualizados||0);toast(n?"✓ "+n+" matrícula(s) enviada(s) do Controle para o DOCS":r.erros?"⚠ "+r.erros+" com erro: veja o motivo na lista":"✓ Nada novo: tudo que dá para enviar já está no DOCS",r.erros&&!n);
@@ -1950,9 +1952,17 @@ VIEWS.cfg=async function(M){var aba=S.f.aba==="cur"?"cur":"cons";
 
 /* ================= sincronização e início ================= */
 function podeSincronizar(){var a=document.activeElement;return S.carregado&&(S.amb==="promotora"||S.amb==="coordenador")&&!document.querySelector(".veu")&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&!S.fila.some(function(it){return it.estado!=="salvo"})&&S.view!=="imp"&&!(S.view==="naoseg"&&S.nsD&&(S.nsD.cpf||S.nsD.obs||S.nsD.arq))}
+/* atualização silenciosa: troca só o menu e o conteúdo, sem animação, sem tela de carregando, mantendo a rolagem */
+async function redesenharSuave(){var side=$("#side"),M=$("#main");if(!side||!M||!NAV[S.amb]||!VIEWS[S.view])return desenhar();
+  var y=window.scrollY,sy=side.scrollTop,t=document.createElement("div");document.body.classList.add("quieto");
+  t.innerHTML=lateral();var ns=t.firstElementChild;side.replaceWith(ns);ns.scrollTop=sy;
+  $$(".side [data-v]").forEach(function(b){b.onclick=function(){S.menu=false;ir(b.getAttribute("data-v"),{})}});
+  if(["hist","acessos","cfg"].indexOf(S.view)>=0)return;/* telas que buscam dados próprios: só o menu é atualizado */
+  try{await VIEWS[S.view](M)}catch(e){console.error(e)}window.scrollTo(0,y)}
 async function sincronizar(){if(!S.eu||document.querySelector(".acesso"))return;try{var e=await API.sessao();if(!e){S.eu=null;S.amb=null;toast("Sua sessão terminou. Entre novamente.",1);return entrada()}}catch(x){return}
   if(!podeSincronizar())return;var antes={};(S.forms||[]).forEach(function(f){antes[f.id]=1});var tinha=(S.forms||[]).length;
-  try{await carregar();if(podeSincronizar())desenhar();var nv=tinha?(S.forms||[]).filter(function(f){return !antes[f.id]&&f.bolsa==="SIM"}):[];
+  var sig0=S.sig;
+  try{await carregar();if(S.sig!==sig0&&podeSincronizar()){await redesenharSuave()}else if(S.view==="fila"&&$("#fq-conf"))filaConferir($("#main"));var nv=tinha?(S.forms||[]).filter(function(f){return !antes[f.id]&&f.bolsa==="SIM"}):[];
     if(nv.length)toast("🔔 "+nv.length+" nova(s) Bolsa(s) Operação chegaram do Controle: "+nv.slice(0,3).map(function(f){return primeiro(f.aluno_nome||"")||"—"}).join(", ")+(nv.length>3?"…":""))}catch(e){}}
 document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible")sincronizar()});
 setInterval(sincronizar,15000);
