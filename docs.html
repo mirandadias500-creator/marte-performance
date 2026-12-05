@@ -1425,7 +1425,7 @@ async function filaConferir(M,forcar){var el=$("#fq-conf");if(!el)return;
   try{if(forcar||!_conf||Date.now()-_confEm>15000){_conf=await API.conferir();_confEm=Date.now()}}catch(e){el.innerHTML='<span class="pn">Não foi possível conferir agora: '+esc(errMsg(e))+'</span>';return}
   el=$("#fq-conf");if(!el)return;var c=_conf,F=c.fora||[],ab=!!S.f.confAb;
   el.className="fq-cf"+(F.length?" alerta":" ok");
-  el.innerHTML='<div class="fq-cfh">'+ic(F.length?"alert":"checkc")+'<span><b>Controle × DOCS</b> · '+c.controle_sim+' com Bolsa Operação "Sim" no Controle · '+(F.length?'<b class="pn">'+F.length+' fora da fila</b>':'<b class="ok">todas no DOCS</b>')+
+  el.innerHTML='<div class="fq-cfh">'+ic(F.length?"alert":"checkc")+'<span><b>Controle × DOCS</b> · '+c.controle_sim+' Bolsas Operação a impactar · '+(F.length?'<b class="pn">'+F.length+' fora da fila</b>':'<b class="ok">todas no DOCS</b>')+
     '<small>Reenvio automático a cada 1 minuto'+(c.ultimo_reenvio?' · último: '+dataHora(c.ultimo_reenvio):'')+'</small></span>'+
     (F.length?'<button class="btn sm" type="button" id="fq-cfv">'+(ab?"Ocultar":"Ver quais")+'</button>':'')+'<button class="btn sm pri" type="button" id="fq-re">'+ic("refresh")+' Reenviar agora</button></div>'+
     (F.length&&ab?'<div class="fq-cfl">'+F.map(function(x){return '<div><b>'+esc(x.aluno_nome||"Sem nome")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf)||"vazio")+'</span><span>'+esc(nomeCons(x.consultor)||x.consultor||"—")+'</span><em>'+esc(x.motivo)+'</em></div>'}).join("")+'</div>':'');
@@ -1450,7 +1450,13 @@ function naoSeguiraRapido(f){var arq=null;
   m.el.querySelector("[data-s]").onclick=async function(){var b=this,er=$("#nsq-err",m.el);b.disabled=true;b.innerHTML='<span class="spin" style="width:16px;height:16px;border-width:2px"></span> Registrando…';
     try{var a=await nsArquivo(arq);await API.nsRegistrar(f.cpf,o.value.trim(),a&&a.b64,a&&a.mime);m.fechar();await recarregar((f.aluno_nome||"Aluno")+" foi para Não seguirão")}
     catch(e){b.disabled=false;b.innerHTML=ic("x")+" Confirmar · não seguirá";er.textContent=errMsg(e);er.classList.remove("hidden")}}}
-VIEWS.naoseg=async function(M){M.innerHTML='<div class="pg"><div class="carr"><span class="spin"></span>Carregando…</div></div>';var L;try{L=await API.nsLista()}catch(e){M.innerHTML='<div class="pg"><div class="err-msg">'+esc(/docs_nao_seguira/.test(errMsg(e))?"Rode primeiro o SQL do DOCS (versão 10) no Supabase.":errMsg(e))+'</div></div>';return}
+var _nsL=null;
+function nsRasc(){return S.nsD=S.nsD||{cpf:"",obs:"",arq:null}}
+VIEWS.naoseg=async function(M){if(_nsL)nsTela(M,_nsL);else M.innerHTML='<div class="pg"><div class="carr"><span class="spin"></span>Carregando…</div></div>';var L;
+  try{L=await API.nsLista()}catch(e){if(!_nsL)M.innerHTML='<div class="pg"><div class="err-msg">'+esc(/docs_nao_seguira/.test(errMsg(e))?"Rode primeiro o SQL do DOCS (versão 10) no Supabase.":errMsg(e))+'</div></div>';return}
+  var mudou=JSON.stringify(L)!==JSON.stringify(_nsL);_nsL=L;if(S.view!=="naoseg"||!M.isConnected)return;
+  var a=document.activeElement;if(mudou&&!(a&&M.contains(a)&&/INPUT|TEXTAREA/.test(a.tagName)))nsTela(M,L)};
+function nsTela(M,L){var D=nsRasc();
   var at=L.filter(function(n){return !n.desfeito_em}),dz=L.filter(function(n){return n.desfeito_em}),arq=null;
   var r=pg(M,ph("Documentos","Matrículas que não seguirão","Aluno informou que não vai seguir. Nada é apagado: os documentos ficam guardados e o aluno sai da cobrança e da fila de termos.")+
     '<div class="card ns-f"><h2>'+ic("plus")+'Registrar aluno que não seguirá</h2><div class="ns-g"><div class="q"><label class="lbl" for="ns-cpf">CPF do aluno</label><input class="in mono" id="ns-cpf" inputmode="numeric" placeholder="000.000.000-00" autocomplete="off"><div class="ns-ach" id="ns-ach"></div></div>'+
@@ -1459,18 +1465,20 @@ VIEWS.naoseg=async function(M){M.innerHTML='<div class="pg"><div class="carr"><s
     '<p class="err-msg hidden" id="ns-err"></p><button class="btn pri" type="button" id="ns-ok">'+ic("check")+' Registrar · aluno não seguirá</button></div>'+
     '<div class="secao"><h2 class="sec-t">'+ic("x")+'Não seguirão <span class="mut">'+at.length+' aluno(s)</span></h2><div class="ns-l">'+(at.length?at.map(function(n,i){return '<div class="ns-i"><div class="ns-n"><b>'+esc(n.aluno_nome||"Não encontrado na base")+'</b><span class="mono">CPF '+esc(cpfFmt(n.cpf))+'</span></div><div class="ns-m">'+esc(nomeCons(n.consultor)||"—")+'<small>'+esc(n.curso||"")+'</small></div><div class="ns-m">'+dataHora(n.criado_em)+'<small>por '+esc(n.criado_por||"—")+'</small></div><div class="ns-o">'+(n.obs?esc(n.obs):'<span class="mut">sem observação</span>')+(n.tem_termo?'<small class="okt">termo guardado no DOCS</small>':'')+'</div><div class="ns-a">'+(n.tem_print?'<button class="btn sm" type="button" data-np="'+i+'">'+ic("eye")+' Print</button>':'<span class="mut" style="font-size:12px">sem print</span>')+'<button class="btn sm" type="button" data-nd="'+i+'" title="Volta para a cobrança">'+ic("undo")+' Desfazer</button></div></div>'}).join(""):vazio("Nenhum aluno registrado.","checkc"))+'</div></div>'+
     (dz.length?'<details class="mais"><summary>'+ic("chevron")+' Desfeitos ('+dz.length+')</summary><div class="ns-l" style="margin-top:8px">'+dz.map(function(n){return '<div class="ns-i off"><div class="ns-n"><b>'+esc(n.aluno_nome||"—")+'</b><span class="mono">CPF '+esc(cpfFmt(n.cpf))+'</span></div><div class="ns-o">Desfeito por '+esc(n.desfeito_por||"—")+' · '+dataHora(n.desfeito_em)+'</div></div>'}).join("")+'</div></details>':''));
-  var cpf=$("#ns-cpf",r),ach=$("#ns-ach",r),fi=$("#ns-file",r),up=$("#ns-up",r),er=$("#ns-err",r);
-  cpf.oninput=function(){var d=cpfDig(cpf.value).slice(0,11);cpf.value=d.length===11?cpfFmt(d):d;if(d.length<11){ach.innerHTML="";return}
+  var cpf=$("#ns-cpf",r),ach=$("#ns-ach",r),fi=$("#ns-file",r),up=$("#ns-up",r),er=$("#ns-err",r),obs=$("#ns-obs",r);arq=D.arq;
+  cpf.value=D.cpf;obs.value=D.obs;if(arq)$("#ns-upt",r).textContent="📎 "+arq.name;obs.oninput=function(){D.obs=obs.value};
+  cpf.oninput=function(){var d=cpfDig(cpf.value).slice(0,11);cpf.value=d.length===11?cpfFmt(d):d;D.cpf=cpf.value;if(d.length<11){ach.innerHTML="";return}
     var F=S.forms.filter(function(f){return f.cpf===d&&f.bolsa==="SIM"});ach.innerHTML=F.length?'<span class="okt">'+ic("checkc")+' '+esc(F[0].aluno_nome||"—")+' · '+esc(nomeCons(F[0].consultor)||"—")+' · '+esc(F[0].curso||"")+'</span>':'<span class="wrn">CPF não encontrado na base de Bolsa Operação (pode registrar mesmo assim)</span>'};
-  var pega=function(f){if(!f)return;arq=f;$("#ns-upt",r).textContent="📎 "+f.name};fi.onchange=function(){pega(fi.files[0])};
+  if(D.cpf)cpf.oninput();
+  var pega=function(f){if(!f)return;arq=D.arq=f;$("#ns-upt",r).textContent="📎 "+f.name};fi.onchange=function(){pega(fi.files[0])};
   up.ondragover=function(e){e.preventDefault();up.classList.add("on")};up.ondragleave=function(){up.classList.remove("on")};up.ondrop=function(e){e.preventDefault();up.classList.remove("on");pega(e.dataTransfer.files[0])};
   $("#ns-ok",r).onclick=async function(){var b=this,d=cpfDig(cpf.value);er.classList.add("hidden");if(!cpfOk(d)){er.textContent="CPF inválido. Confira os 11 números.";er.classList.remove("hidden");return}
     b.disabled=true;b.innerHTML='<span class="spin" style="width:16px;height:16px;border-width:2px"></span> Registrando…';
-    try{var a=await nsArquivo(arq),x=await API.nsRegistrar(d,$("#ns-obs",r).value.trim(),a&&a.b64,a&&a.mime);await recarregar((x.aluno_nome||cpfFmt(d))+" registrado(a) em Não seguirão"+(x.encontrados?"":" · CPF não estava na base"))}
+    try{var a=await nsArquivo(arq),x=await API.nsRegistrar(d,obs.value.trim(),a&&a.b64,a&&a.mime);S.nsD=null;_nsL=null;await recarregar((x.aluno_nome||cpfFmt(d))+" registrado(a) em Não seguirão"+(x.encontrados?"":" · CPF não estava na base"))}
     catch(e){b.disabled=false;b.innerHTML=ic("check")+" Registrar · aluno não seguirá";er.textContent=errMsg(e);er.classList.remove("hidden")}};
   $$("[data-np]",r).forEach(function(b){b.onclick=async function(){try{var p=await API.nsPrint(at[+b.getAttribute("data-np")].id);if(!p||!p.b64)return toast("Sem print.");var bin=atob(p.b64),u8=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
     var url=URL.createObjectURL(new Blob([u8],{type:p.mime}));if(/^image/.test(p.mime))modal(ic("eye")+"Print da conversa",'<img src="'+url+'" alt="Print" style="max-width:100%;border-radius:12px;display:block;margin:auto">',760);else window.open(url,"_blank")}catch(e){toast(errMsg(e),1)}}});
-  $$("[data-nd]",r).forEach(function(b){b.onclick=async function(){var n=at[+b.getAttribute("data-nd")];if(!(await confirmar(ic("undo")+"Desfazer","<p>"+esc(n.aluno_nome||cpfFmt(n.cpf))+" volta para a cobrança e para a fila de termos.</p>","Desfazer")))return;try{await API.nsDesfazer(n.id);await recarregar("Desfeito: aluno voltou para a cobrança")}catch(e){toast(errMsg(e),1)}}})};
+  $$("[data-nd]",r).forEach(function(b){b.onclick=async function(){var n=at[+b.getAttribute("data-nd")];if(!(await confirmar(ic("undo")+"Desfazer","<p>"+esc(n.aluno_nome||cpfFmt(n.cpf))+" volta para a cobrança e para a fila de termos.</p>","Desfazer")))return;try{await API.nsDesfazer(n.id);_nsL=null;await recarregar("Desfeito: aluno voltou para a cobrança")}catch(e){toast(errMsg(e),1)}}})};
 function registrarCob(l){var x=l.f,st=null;
   var m=modal(ic("phone")+'Registrar cobrança','<div class="cand" style="box-shadow:none;border:0;padding:0;margin-bottom:16px"><div class="hd">'+av(x.aluno_nome,null,42)+'<div><b>'+esc(x.aluno_nome||"—")+'</b><span class="mono">CPF '+esc(cpfFmt(x.cpf))+' · '+esc(telFmt(x.telefone)||"sem telefone")+' · '+esc(nomeCons(x.consultor)||"—")+'</span></div></div></div>'+
     '<span class="lbl">Retorno do candidato</span><div class="opts">'+COB.map(function(c){return '<button type="button" data-st="'+c[0]+'"><i style="background:'+c[2]+'"></i>'+c[1]+'</button>'}).join("")+'</div>'+
@@ -1941,7 +1949,7 @@ VIEWS.cfg=async function(M){var aba=S.f.aba==="cur"?"cur":"cons";
     $$("[data-ua]",B).forEach(function(b){b.onclick=async function(){var c=cuA(b.getAttribute("data-ua"));try{await API.salvarCurso({id:c.id,nome:c.nome,ativo:!c.ativo});rc()}catch(e){toast(errMsg(e),1)}}})}};
 
 /* ================= sincronização e início ================= */
-function podeSincronizar(){var a=document.activeElement;return S.carregado&&(S.amb==="promotora"||S.amb==="coordenador")&&!document.querySelector(".veu")&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&!S.fila.some(function(it){return it.estado!=="salvo"})&&S.view!=="imp"}
+function podeSincronizar(){var a=document.activeElement;return S.carregado&&(S.amb==="promotora"||S.amb==="coordenador")&&!document.querySelector(".veu")&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName))&&!S.fila.some(function(it){return it.estado!=="salvo"})&&S.view!=="imp"&&!(S.view==="naoseg"&&S.nsD&&(S.nsD.cpf||S.nsD.obs||S.nsD.arq))}
 async function sincronizar(){if(!S.eu||document.querySelector(".acesso"))return;try{var e=await API.sessao();if(!e){S.eu=null;S.amb=null;toast("Sua sessão terminou. Entre novamente.",1);return entrada()}}catch(x){return}
   if(!podeSincronizar())return;var antes={};(S.forms||[]).forEach(function(f){antes[f.id]=1});var tinha=(S.forms||[]).length;
   try{await carregar();if(podeSincronizar())desenhar();var nv=tinha?(S.forms||[]).filter(function(f){return !antes[f.id]&&f.bolsa==="SIM"}):[];
