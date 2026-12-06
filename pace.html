@@ -3963,6 +3963,53 @@ var _pos40=pmPos;pmPos=function(){_pos40();if(STATE.tab&&STATE.tab!=="pace")retu
     bar.innerHTML='<span>🙈 <b>Fora do PACE:</b></span>'+H.map(function(c){return '<span class="oc-ch">'+esc(c)+(gest?'<button type="button" data-oc="'+esc(c)+'">mostrar</button>':'')+'</span>'}).join("")+'<span style="color:#8A849C">· as matrículas continuam somando no total da Unidade</span>';
     var tb=t.closest(".tbl")||t;tb.parentNode.insertBefore(bar,tb);bar.querySelectorAll("[data-oc]").forEach(function(b){b.onclick=function(){ocSet(b.getAttribute("data-oc"),false)}})}}};
 
+/* ================= v42 · COBRANÇA DE ACEITE (números + mensagem para o disparador) ================= */
+(function(){if(document.getElementById("css-ca"))return;var st=document.createElement("style");st.id="css-ca";st.textContent=
+ '.b3d-ca{background:linear-gradient(180deg,#4ADE80,#16A34A 60%,#15803D)!important;color:#fff!important;border-color:#15803D!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 3px 0 #166534,0 10px 20px -10px rgba(22,163,74,.9)!important}.b3d-ca:hover{filter:brightness(1.05)}'+
+ '.ca-veu{position:fixed;inset:0;z-index:9999;background:rgba(20,10,40,.45);backdrop-filter:blur(3px);display:grid;place-items:center;padding:16px}'+
+ '.ca-mod{background:#fff;border-radius:22px;width:min(640px,100%);max-height:92vh;display:flex;flex-direction:column;box-shadow:0 30px 70px -20px rgba(0,0,0,.45);overflow:hidden}'+
+ '.ca-h{padding:16px 22px;background:linear-gradient(135deg,#22C55E,#15803D);color:#fff}.ca-h b{font-size:18px;display:block}.ca-h small{opacity:.92}'+
+ '.ca-b{padding:16px 22px;overflow:auto;display:flex;flex-direction:column;gap:14px}.ca-s{display:flex;flex-direction:column;gap:6px}'+
+ '.ca-t{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;color:#252525}.ca-t span{margin-left:auto}'+
+ '.ca-s textarea{width:100%;box-sizing:border-box;border:1px solid #DDD;border-radius:12px;padding:10px 12px;font:600 13px/1.45 ui-monospace,Menlo,Consolas,monospace;resize:vertical;background:#FAFAFB;color:#1C1C1E}'+
+ '.ca-s textarea.msg{font:500 13.5px/1.5 var(--body,system-ui),system-ui,sans-serif;min-height:220px;background:#fff}.ca-s textarea.num{min-height:120px}'+
+ '.ca-cp{border-radius:10px;padding:7px 14px;font-weight:800;border:0;cursor:pointer;background:linear-gradient(180deg,#22C55E,#15803D);color:#fff}.ca-cp.ok{background:#1C1C1E}'+
+ '.ca-sg{display:inline-flex;border:1px solid #DDD;border-radius:9px;overflow:hidden}.ca-sg button{border:0;background:#fff;padding:5px 10px;font-weight:700;font-size:12px;cursor:pointer;color:#555}.ca-sg button.on{background:#15803D;color:#fff}'+
+ '.ca-av{font-size:12.5px;color:#92400E;background:#FEF3C7;border-radius:10px;padding:8px 10px}.ca-av b{color:#78350F}'+
+ '.ca-f{display:flex;gap:10px;justify-content:flex-end;padding:12px 22px;background:#FAFAFB;border-top:1px solid #EEE}.ca-f button{border-radius:12px;padding:10px 16px;font-weight:800;border:1px solid #DDD;background:#fff;cursor:pointer}';
+ document.head.appendChild(st)})();
+var CA_MSG0="Boa tarde! Tudo bem?\n\nAqui é o Bruno, coordenador da Anhanguera!\n\nSua matrícula já está ativa, porém, ainda está pendente o aceite do contrato.\n\n⚠️ Hoje é o último dia para realizar o aceite e garantir a bolsa de estudos que foi disponibilizada para você!\n\nPor favor, digite uma das opções abaixo:\n\n1️⃣ Me envie o link para realizar o aceite.\n2️⃣ Não irei seguir com a matrícula.";
+function caMsg(){try{return localStorage.getItem("pace-ca-msg")||CA_MSG0}catch(e){return CA_MSG0}}
+function caPend(R){return /pend/i.test(String(R.contr||""))||/pendente\s*:?\s*aceite/i.test(String(R.st||""))}
+function caTel(v){var d=String(v==null?"":v).replace(/\D/g,"");if(d.length>=12&&d.slice(0,2)==="55")d=d.slice(2);if(d.length===11&&d[0]==="0")d=d.slice(1);return d.length===11&&d[2]==="9"||d.length===10?d:""}
+function caCopiar(t,b,ok){var fim=function(){toast(ok);if(b){var t0=b.textContent;b.textContent="Copiado";b.classList.add("ok");setTimeout(function(){b.textContent=t0;b.classList.remove("ok")},1800)}};
+  try{navigator.clipboard.writeText(t).then(fim,function(){fallbackCopy(t,ok);fim()})}catch(e){fallbackCopy(t,ok);fim()}}
+function cobrancaAceite(){var sel=(EXT.rsel||[]).map(rowDeIdx).filter(Boolean),base=sel.length?sel:(EXT.ultL||[]);
+  var P=base.filter(function(r){return caPend(r._raw)});
+  if(!P.length){toast("Nenhuma matrícula com aceite pendente nesta lista.");return}
+  var vis={},T=[],sem=[];P.forEach(function(r){var R=r._raw,t=caTel(R.tel);if(!t){sem.push(R.nome||R.nomeA||cpfDig(R.cpf)||"sem nome");return}if(!vis[t]){vis[t]=1;T.push(t)}});
+  var c55=true;try{c55=localStorage.getItem("pace-ca-55")!=="0"}catch(e){}
+  var nums=function(){return T.map(function(t){return (c55?"55":"")+t}).join("\n")};
+  var v=document.createElement("div");v.className="ca-veu";
+  v.innerHTML='<div class="ca-mod" role="dialog" aria-modal="true"><div class="ca-h"><b>📲 Cobrança de aceite</b><small>'+P.length+' matrícula(s) com aceite pendente'+(sel.length?' nas linhas selecionadas':' no filtro atual')+' · '+T.length+' número(s)</small></div><div class="ca-b">'+
+    '<div class="ca-s"><div class="ca-t">1 · Números <div class="ca-sg"><button type="button" data-55="1">Com 55</button><button type="button" data-55="0">Sem 55</button></div><span><button type="button" class="ca-cp" id="ca-cn">Copiar números</button></span></div><textarea class="num" id="ca-n" readonly></textarea></div>'+
+    (sem.length?'<div class="ca-av">⚠ <b>'+sem.length+'</b> sem telefone válido (não entraram): '+sem.map(esc).join(", ")+'</div>':'')+
+    '<div class="ca-s"><div class="ca-t">2 · Mensagem <span><button type="button" class="ca-cp" id="ca-cm">Copiar mensagem</button></span></div><textarea class="msg" id="ca-m"></textarea><small style="color:#777">Pode editar a mensagem: ela fica salva para as próximas vezes. <a href="#" id="ca-rs">Voltar ao texto padrão</a></small></div>'+
+    '</div><div class="ca-f"><button type="button" data-x>Fechar</button></div></div>';
+  document.body.appendChild(v);
+  var n=v.querySelector("#ca-n"),m=v.querySelector("#ca-m");m.value=caMsg();
+  var pinta=function(){n.value=nums();v.querySelectorAll("[data-55]").forEach(function(b){b.classList.toggle("on",(b.getAttribute("data-55")==="1")===c55)})};pinta();
+  v.querySelectorAll("[data-55]").forEach(function(b){b.onclick=function(){c55=b.getAttribute("data-55")==="1";try{localStorage.setItem("pace-ca-55",c55?"1":"0")}catch(e){}pinta()}});
+  m.oninput=function(){try{localStorage.setItem("pace-ca-msg",m.value)}catch(e){}};
+  v.querySelector("#ca-rs").onclick=function(e){e.preventDefault();m.value=CA_MSG0;try{localStorage.removeItem("pace-ca-msg")}catch(x){}};
+  v.querySelector("#ca-cn").onclick=function(){caCopiar(n.value,this,"✓ "+T.length+" número(s) copiado(s)")};
+  v.querySelector("#ca-cm").onclick=function(){caCopiar(m.value,this,"✓ Mensagem copiada")};
+  var fechar=function(){v.remove();document.removeEventListener("keydown",esc1)},esc1=function(e){if(e.key==="Escape")fechar()};document.addEventListener("keydown",esc1);
+  v.querySelector("[data-x]").onclick=fechar;v.onclick=function(e){if(e.target===v)fechar()}}
+var _ctab42=controleTab;controleTab=function(X){var h=_ctab42(X);
+  return h.replace('📋 COPIAR LISTA</button>','📋 COPIAR LISTA</button><button class="b3d b3d-ca" id="cx-ca" type="button" title="Números de quem está com aceite pendente (filtro atual ou linhas selecionadas) + mensagem para o disparador">📲 COBRANÇA DE ACEITE</button>')};
+var _wc42=wireCtl;wireCtl=function(){_wc42();var b=byId2("cx-ca");if(b)b.onclick=function(e){e.stopPropagation();cobrancaAceite()}};
+
 render();
 };
 </script>
