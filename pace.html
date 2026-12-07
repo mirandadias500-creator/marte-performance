@@ -4010,11 +4010,11 @@ var _ctab42=controleTab;controleTab=function(X){var h=_ctab42(X);
   return h.replace('📋 COPIAR LISTA</button>','📋 COPIAR LISTA</button><button class="b3d b3d-ca" id="cx-ca" type="button" title="Números de quem está com aceite pendente (filtro atual ou linhas selecionadas) + mensagem para o disparador">📲 COBRANÇA DE ACEITE</button>')};
 var _wc42=wireCtl;wireCtl=function(){_wc42();var b=byId2("cx-ca");if(b)b.onclick=function(e){e.stopPropagation();cobrancaAceite()}};
 
-/* ================= v43 · Desafio, Curva de Dezembro e PACE Velocity só para o Bruno ================= */
+/* ================= v44 · PACE, Desafio, Curva de Dezembro e PACE Velocity só para o Bruno (os demais abrem no Controle) ================= */
 function souBruno(){return !window.PACE_HOST||!PACE_HOST.bruno||PACE_HOST.bruno()}
-(function(){if(document.getElementById("css-v43"))return;var st=document.createElement("style");st.id="css-v43";st.textContent='html.nao-bruno .ptabs [data-tab="vel"],html.nao-bruno .pmflags{display:none!important}';document.head.appendChild(st)})();
-var _r43=render;render=function(){if(!souBruno()){if(STATE.tab==="vel")STATE.tab="pace";if(STATE.pm&&STATE.pm!=="mes")STATE.pm="mes"}
-  var r=_r43.apply(this,arguments);if(!souBruno())document.querySelectorAll('.ptabs [data-tab="vel"]').forEach(function(b){b.remove()});return r};
+(function(){if(document.getElementById("css-v43"))return;var st=document.createElement("style");st.id="css-v43";st.textContent='html.nao-bruno .ptabs [data-tab="vel"],html.nao-bruno .ptabs [data-tab="pace"],html.nao-bruno .pmflags{display:none!important}';document.head.appendChild(st)})();
+var _r43=render;render=function(){if(!souBruno()){if(STATE.tab!=="ctl"&&STATE.tab!=="metas")STATE.tab="ctl";if(STATE.pm&&STATE.pm!=="mes")STATE.pm="mes"}
+  var r=_r43.apply(this,arguments);if(!souBruno())document.querySelectorAll('.ptabs [data-tab="vel"],.ptabs [data-tab="pace"]').forEach(function(b){b.remove()});return r};
 
 render();
 };
@@ -4114,7 +4114,7 @@ async function verTermosHost(paths){
   document.body.appendChild(v);v.onclick=function(e){if(e.target===v)v.remove()};v.querySelector("#tm-x").onclick=function(){v.remove()};
   v.querySelectorAll("[data-tm]").forEach(function(b){b.onclick=function(){var x=urls[+b.getAttribute("data-tm")];v.querySelector("#tm-if").src=x.u;v.querySelector("#tm-dl").href=x.u;v.querySelectorAll("[data-tm]").forEach(function(y){y.classList.toggle("on",y===b)})}})}
 var AREA={pace:"pace",vel:"velocity",ctl:"controle",metas:"metas"};
-async function revalidar(){try{if(DEMO)return;var r=ADM?await sb.rpc("pace_adm_perms",{p_token:ADM.token}):await sb.rpc("pace_adm_perms",{p_token:null});if(!r.error){var novo=r.data||[];if(!SOU_BRUNO)novo=novo.filter(function(x){return x!=="velocity"});if(novo.join()!==PERMS.join()){PERMS=novo;window.PACE_API&&PACE_API.render()}if(!PERMS.length){aviso("Sua sessão terminou. Entre de novo.",true);setTimeout(function(){location.reload()},1500)}}}catch(e){}}
+async function revalidar(){try{if(DEMO)return;var r=ADM?await sb.rpc("pace_adm_perms",{p_token:ADM.token}):await sb.rpc("pace_adm_perms",{p_token:null});if(!r.error){var novo=r.data||[];if(!SOU_BRUNO)novo=novo.filter(function(x){return x!=="velocity"&&x!=="pace"});if(novo.join()!==PERMS.join()){PERMS=novo;window.PACE_API&&PACE_API.render()}if(!PERMS.length){aviso("Sua sessão terminou. Entre de novo.",true);setTimeout(function(){location.reload()},1500)}}}catch(e){}}
 async function acessosUI(el){if(!el)return;try{var L=DEMO?[]:(await sb.rpc("pace_usuarios_lista")).data||[];
   var P=[["controle","Ver matrículas (Controle)"],["status","Alterar flags e status"],["editar","Editar matrículas"],["cpf","Ver CPF completo"],["tel","Ver telefone"],["anexos","Acessar anexos"],["excluir","Excluir matrículas"],["restaurar","Restaurar matrículas"],["exportar","Exportar dados"],["pace","PACE"],["velocity","PACE Velocity"]];
   el.innerHTML='<div class="ac-l">'+L.map(function(u){return '<div class="ac-i"><b>'+esc(u.nome)+'</b> <small>@'+esc(u.login)+(u.ativo?'':' · <span class="c-r">revogado</span>')+'</small><span class="ac-p">'+(u.perms||[]).map(function(x){return '<i>'+esc(x)+'</i>'}).join("")+'</span><button class="btn mini" data-acrev="'+esc(u.login)+'" data-at="'+(u.ativo?0:1)+'" type="button">'+(u.ativo?"Revogar":"Reativar")+'</button></div>'}).join("")+'</div>'+
@@ -4202,7 +4202,7 @@ async function entrarGestor(){
     var p=await sb.from("mp_consultores").select("perfil,ativo,nome,nome_exibicao").eq("auth_user_id",u.data.user.id).maybeSingle();
     if(!p.data||p.data.perfil!=="gestor"||!p.data.ativo){await sb.auth.signOut();return telaGestor("Este usuário não tem acesso de gestor.")}GESTOR=p.data.nome_exibicao||p.data.nome||"Gestor";SOU_BRUNO=String(u.data.user.email||"").toLowerCase()===String(C.GESTOR_EMAIL||"").toLowerCase();PERMS=["pace","velocity","controle","metas","cpf","tel","editar","status","anexos","excluir","restaurar","exportar","acessos"]}
   else{SOU_BRUNO=true;PERMS=["pace","velocity","controle","metas","cpf","tel","editar","status","anexos","excluir","restaurar","exportar","acessos"]}
-  if(!SOU_BRUNO)PERMS=PERMS.filter(function(x){return x!=="velocity"});
+  if(!SOU_BRUNO)PERMS=PERMS.filter(function(x){return x!=="velocity"&&x!=="pace"});
   document.documentElement.classList.toggle("nao-bruno",!SOU_BRUNO);
   boot.innerHTML='<main class="bt-tela"><div class="bt-card">'+crown()+'<h1>PACE <b>UNIDADE</b></h1><p>Carregando matrículas…</p></div></main>';
   try{var d=prepararSeed(await carregarTudo());boot.innerHTML="";document.body.className="h-pace";
