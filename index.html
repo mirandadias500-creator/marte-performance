@@ -1159,14 +1159,14 @@ body.efeitos-reduzidos .po-dourado{display:none}
 .portal-titulo h1{margin:4px 0 0;font-family:var(--font-display);font-weight:900;font-size:clamp(56px,8vw,104px);line-height:.95;letter-spacing:4px;
   background:linear-gradient(180deg,#fff8dc,#f4c552 50%,#b07d1e);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 6px 18px rgba(0,0,0,.6))}
 .portal-fio{display:block;width:min(520px,70vw);height:2px;margin-top:18px;background:linear-gradient(90deg,transparent,#ffe08a,transparent);box-shadow:0 0 14px rgba(244,197,82,.8)}
-.portal-modulos{display:grid;grid-template-columns:repeat(3,minmax(0,360px));gap:clamp(20px,4vw,56px);width:100%;justify-content:center}
+.portal-modulos{display:grid;grid-template-columns:repeat(4,minmax(0,300px));gap:clamp(20px,4vw,56px);width:100%;justify-content:center}
 .modulo{text-decoration:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:230px;padding:26px;border-radius:34px;color:#fff;overflow:hidden;
   background:radial-gradient(90% 80% at 50% 0%,rgba(150,80,255,.35),transparent 60%),linear-gradient(160deg,#2a0d57,#13052b 70%);
   box-shadow:0 0 0 2px #e6b23f,0 0 0 5px rgba(20,4,40,.9),0 0 0 6px rgba(255,236,170,.55),0 0 40px rgba(150,80,255,.55),0 30px 50px -20px #000;transition:transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s}
 .modulo::after{content:"";position:absolute;left:-20%;right:-20%;bottom:-30%;height:60%;background:radial-gradient(closest-side,rgba(186,120,255,.5),transparent);pointer-events:none}
 .modulo:hover{transform:translateY(-8px) scale(1.02);box-shadow:0 0 0 2px #ffe08a,0 0 0 5px rgba(20,4,40,.9),0 0 0 6px rgba(255,236,170,.8),0 0 70px rgba(244,197,82,.45),0 40px 60px -20px #000}
 .modulo:active{transform:translateY(-2px) scale(.99)}
-.portal-modulos .modulo b{font-size:clamp(24px,2.5vw,38px)!important}
+.portal-modulos .modulo b{font-size:clamp(20px,2vw,32px)!important}
 .modulo b{font-family:var(--font-display);font-weight:900;font-size:clamp(28px,3vw,46px);line-height:1;text-align:center;letter-spacing:1px;
   background:linear-gradient(180deg,#fff8dc,#f4c552 55%,#c58d22);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 4px 10px rgba(0,0,0,.6))}
 .modulo#mod-hunter b{font-size:clamp(26px,3.2vw,44px)}
@@ -3961,6 +3961,10 @@ function telaPortal(){
       <a class="modulo" id="mod-pace" href="pace.html" aria-label="Abrir o PACE Unidade">
         <span class="mod-ic"><svg viewBox="0 0 64 48"><circle cx="32" cy="26" r="18" fill="none" stroke="#f4c552" stroke-width="4"/><path d="M32 26 L44 16" stroke="#f4c552" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="26" r="3.5" fill="#f4c552"/></svg></span>
         <b>PACE<br>UNIDADE</b><span class="mod-fio"></span><small>PACE, formulário e controle de matrículas</small>
+      </a>
+      <a class="modulo" id="mod-docs" href="docs.html" aria-label="Abrir o DOCS">
+        <span class="mod-ic"><svg viewBox="0 0 64 48"><path d="M20 4h18l10 10v30H20z" fill="none" stroke="#f4c552" stroke-width="4" stroke-linejoin="round"/><path d="M38 4v10h10" fill="none" stroke="#f4c552" stroke-width="4" stroke-linejoin="round"/><path d="M26 26h16M26 34h11" stroke="#f4c552" stroke-width="4" stroke-linecap="round"/></svg></span>
+        <b>DOCS</b><span class="mod-fio"></span><small>Termos e Bolsa Operação</small>
       </a>
     </section>
 
