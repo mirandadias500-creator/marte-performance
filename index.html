@@ -4257,7 +4257,11 @@ async function confirmarImportacao(){
   const I2=S.imp, A=I2.analise, L=contaveis(A,I2);
   if(!I2.autorizo||!L.length||!I2.dataBase) throw new Error("confirmação incompleta");
   const comps=[...new Set(L.map(x=>x.comp))].sort(), feitos=[];
-  if(MODO==="supabase"&&L.some(x=>!(S.fonte?.cons||[]).find(c=>c.login===x.login))) throw new Error("Há consultor autorizado sem cadastro no banco. Rode o SQL de cadastro da equipe.");
+  /* ids de todos os cadastros (inclui consultores inativos, ex.: transferidos, para não perder as matrículas deles no mês) */
+  const IDS={}; (S.fonte?.cons||[]).forEach(c=>{if(c.login)IDS[c.login]=c.id;});
+  if(MODO==="supabase"){try{const {data}=await S.sb.from("mp_consultores").select("id,login");(data||[]).forEach(r=>{if(r.login&&!IDS[r.login])IDS[r.login]=r.id;});}catch(e){console.warn(e);}}
+  const semCad=[...new Set(L.filter(x=>!IDS[x.login]).map(x=>x.nome))];
+  if(MODO==="supabase"&&semCad.length) throw new Error("Sem cadastro no Hunter: "+semCad.join(", ")+". Rode o SQL de cadastro dessa pessoa.");
   for(const comp of comps){
     const Lc=L.filter(x=>x.comp===comp), modo=I2.modos[comp]||"primeira";
     const por={}; Lc.forEach(x=>{const p=por[x.login]||(por[x.login]={pres:0,semi:0,eadp:0,extra:0});p[x.fmt]++;});
@@ -4266,7 +4270,7 @@ async function confirmarImportacao(){
       datas_invalidas:A.registros.filter(x=>x.problema==="data").length,atribuidas:Lc.length,por_consultor:por};
     try{
       if(MODO==="supabase"){
-        const idDe=login=>S.fonte.cons.find(x=>x.login===login).id;
+        const idDe=login=>IDS[login];
         const linhas=Lc.map(x=>({consultor_id:idDe(x.login),formato:FMT_DB_INV[x.fmt],curso:x.curso,dt:x.dt}));
         const {error}=await S.sb.rpc("mp_confirmar_importacao",{p_comp:comp+"-01",p_arquivo:I2.arquivo,p_modo:modo,p_usa_cpf:false,p_resumo:resumo,p_linhas:linhas,p_data_base:I2.dataBase});
         if(error) throw new Error(error.message);
