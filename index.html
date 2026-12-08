@@ -2247,7 +2247,6 @@ async function telaLogin(msg=""){
       <p class="sub">Toque na sua foto para entrar · Faculdade Anhanguera · Campus Marte</p>
       <div class="quem">${pessoas.map(p=>`<button data-entrar="${p.id}" aria-label="Entrar como ${esc(p.nome)}"><img src="${p.foto}" alt=""><span>${esc(p.nome)}${p.pos?' <em class="tag-pos">PÓS</em>':""}</span></button>`).join("")||`<p class="dica">${S.erroLista?'Erro ao conectar: '+esc(S.erroLista):'Nenhum consultor ativo cadastrado.'}</p>`}</div>
       <button class="gestor-cartao" id="abrir-gestor" aria-label="Entrar como gestor"><img src="${FOTO_GESTOR}" alt=""><span><b>Bruno Dias</b><small>Coordenador Comercial · Gestor</small></span>${I.cadeado.replace('<svg','<svg width="20" height="20"')}</button>
-      <button class="gestor-cartao" id="abrir-rodolfo" aria-label="Entrar como Rodolfo"><img src="${FOTO_RODOLFO}" alt=""><span><b>Rodolfo Oliveira</b><small>Gerente · Gestor</small></span>${I.cadeado.replace('<svg','<svg width="20" height="20"')}</button>
       <form class="form-gestor ${msg?'':'hidden'}" id="form-gestor">
         ${MODO==="demo"?'<div class="campo"><label for="in-login">Login</label><input id="in-login" required autocomplete="username" value="gestor"></div>':`<div class="campo hidden" id="campo-email"><label for="in-login">E-mail do Rodolfo</label><input id="in-login" type="email" autocomplete="username" value="${esc(CONFIG.GESTOR_EMAIL||"")}"></div>`}
         <div class="campo"><label for="in-senha">Senha do CRM</label><input id="in-senha" type="password" required autocomplete="current-password"></div>
@@ -2260,7 +2259,6 @@ async function telaLogin(msg=""){
   $("#voltar-portal").onclick=()=>telaPortal();
   const lbS=$("#in-senha").closest(".campo").querySelector("label");
   $("#abrir-gestor").onclick=()=>{const ce=$("#campo-email");if(ce){ce.classList.add("hidden");$("#in-login").value=CONFIG.GESTOR_EMAIL||"";}if(lbS)lbS.textContent="Senha do CRM";$("#form-gestor").classList.remove("hidden");$("#in-senha").focus();};
-  $("#abrir-rodolfo").onclick=()=>{const ce=$("#campo-email");if(ce){ce.classList.remove("hidden");let em="";try{em=localStorage.getItem("mp-rod-email")||"";}catch(x){}$("#in-login").value=em;}if(lbS)lbS.textContent="Senha";$("#form-gestor").classList.remove("hidden");(MODO==="demo"||$("#in-login").value?$("#in-senha"):$("#in-login")).focus();};
   $("#form-gestor").addEventListener("submit",async e=>{e.preventDefault();
     try{await entrarGestor($("#in-login").value.trim(),$("#in-senha").value);}catch(err){$("#form-gestor .erro").textContent=err.message;}});
   raiz.querySelectorAll("[data-entrar]").forEach(b=>b.onclick=()=>entrarConsultor(pessoas.find(p=>p.id===b.dataset.entrar)));
