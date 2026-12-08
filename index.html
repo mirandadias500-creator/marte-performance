@@ -2507,8 +2507,9 @@ function renderRanking(c){
 }
 const corPill=p=>p==null?"sem":p>=100?"verde":p>=70?"ouro":"verm";
 function pillsPodio(c){
-  const pill=(t,r,m)=>{const p=m?r/m*100:null;return `<span class="pz-lin"><small>${t}</small><em class="pz-pill ${corPill(p)} num">${p==null?"Sem meta":fmtPct(p)}</em></span>`;};
-  return c.pos?pill("PÓS",c.valido,c.meta):pill("TOTAL",c.valido,c.meta).replace('class="pz-lin"','class="pz-lin pz-total"')+pill("PRESENCIAL",c.pres||0,c.meta_pres)+pill("EAD",(c.semi||0)+(c.eadp||0),metaEadDe(c));
+  const fx=S.filtro, ativo=/pres/.test(fx)?"PRESENCIAL":/semi|eadp/.test(fx)?"EAD":"TOTAL";
+  const pill=(t,r,m)=>{const p=m?r/m*100:null;return `<span class="pz-lin${t===ativo?' pz-total':''}"><small>${t}</small><em class="pz-pill ${corPill(p)} num">${p==null?"Sem meta":fmtPct(p)}</em></span>`;};
+  return c.pos?pill("PÓS",c.valido,c.meta):pill("TOTAL",c.valido,c.meta)+pill("PRESENCIAL",c.pres||0,c.meta_pres)+pill("EAD",(c.semi||0)+(c.eadp||0),metaEadDe(c));
 }
 const tagPos=c=>c.pos&&!/p[óo]s/i.test(c.nome)?'<em class="tag-pos">PÓS</em>':"";
 function atualizarRanking(animar){
@@ -2516,21 +2517,21 @@ function atualizarRanking(animar){
   const ant=posicoesAnteriores(S.filtro);
   $("#chip-filtro").innerHTML=f.info?`<span class="chip info">Informativo · não conta para a meta</span>`:(!usaMeta&&f.meta)?`<span class="chip">Sem meta definida · por volume</span>`:`<span class="chip">${esc(f.rot)}</span>`;
   $("#chip-total").textContent=`${linhas.length} consultores`;
-  const top=linhas.slice(0,3),assin=top.map(l=>l.c.id+":"+l.c.valido+":"+l.c.foto.length).join(),metais=["ouro","prata","bronze"],podio=$("#podio");
+  const top=linhas.slice(0,3),assin=S.filtro+"|"+top.map(l=>l.c.id+":"+l.v+":"+l.c.foto.length).join(),metais=["ouro","prata","bronze"],podio=$("#podio");
   if(assin!==topoAnterior){
     topoAnterior=assin;
     podio.innerHTML=podioHTML(top,ant,meuId);
     ligarTiltPz();
-  } else top.forEach(l=>{const el=podio.querySelector(`[data-id="${l.c.id}"] [data-val]`);if(el)el.innerHTML=pillsPodio(l.c);});
+  } else top.forEach(l=>{const el=podio.querySelector(`[data-id="${l.c.id}"] [data-val]`);if(el)el.innerHTML=pillsPodio(l.c,l);});
   const lista=$("#lista"),antes={};
   lista.querySelectorAll(".linha").forEach(el=>antes[el.dataset.id]=el.getBoundingClientRect().top);
   lista.innerHTML=linhas.map((l,i)=>`
-    <button class="linha rk-l${l.c.id===meuId?' eu':''}${l.c.pct!=null&&l.c.pct>=100?' bateu':''}${l.pos<=3?' top'+l.pos:''}" data-id="${l.c.id}" data-abrir="${l.c.id}" style="--d:${i*40}ms">
+    <button class="linha rk-l${l.c.id===meuId?' eu':''}${l.p!=null&&l.p>=100?' bateu':''}${l.pos<=3?' top'+l.pos:''}" data-id="${l.c.id}" data-abrir="${l.c.id}" style="--d:${i*40}ms">
       <span class="rk-pos num">${l.pos}º${ant?setaMov(ant[l.c.id],l.pos):""}</span><img class="rk-ava" src="${l.c.foto}" alt="">
       <span class="rk-nome" title="${esc(l.c.nome)}"><span class="rk-n">${esc(l.c.nome)}</span>${tagPos(l.c)}${l.c.id===meuId?'<small>você</small>':''}</span>
       <span class="barra"><i class="${l.p!=null&&l.p>=100?'cheia':''}" style="--w:0%"></i></span>
-      <b class="rk-mat num">${fmtN(l.c.valido)}</b>
-      ${l.c.pct!=null?`<span class="rk-pct ${corPill(l.c.pct)} num">${fmtPct(l.c.pct)}</span>`:`<span class="rk-pct sem">Sem meta</span>`}
+      <b class="rk-mat num">${fmtN(l.v)}</b>
+      ${l.p!=null?`<span class="rk-pct ${corPill(l.p)} num">${fmtPct(l.p)}</span>`:`<span class="rk-pct sem">${f.meta?"Sem meta":"—"}</span>`}
     </button>`).join("");
   const hLinha=lista.querySelector(".linha")?.getBoundingClientRect().height||40;
   lista.querySelectorAll(".linha").forEach(el=>{
@@ -2562,8 +2563,8 @@ function podioHTML(top,ant,meuId){
           ${l.c.id===meuId?'<span class="voce-tag pz-voce">VOCÊ</span>':''}
           ${ant?setaMov(ant[l.c.id],l.pos).replace('class="mov','class="mov pz-mov'):""}
           <div class="pz-placa"><b>${esc(l.c.nome)}</b></div>
-          <div class="pz-mat"><b class="num">${fmtN(l.c.valido)}</b> ${l.c.valido===1?"MATRÍCULA":"MATRÍCULAS"}</div>
-          <div class="pz-pills" data-val>${pillsPodio(l.c)}</div>
+          <div class="pz-mat"><b class="num">${fmtN(l.v)}</b> ${l.v===1?"MATRÍCULA":"MATRÍCULAS"}</div>
+          <div class="pz-pills" data-val>${pillsPodio(l.c,l)}</div>
         </div>
         <div class="pz-base"><span class="pz-num">${i+1}º</span></div>
       </div>`;}).join("");
@@ -4081,6 +4082,8 @@ function analisarPlanilha(m,opt){
   if(iConv<0) iConv=achaParte(c=>c.includes("CONVERS")&&(c.includes("CONSULTOR")||c.includes("VENDEDOR")));
   let iSup=achaCol("SUPERCANAL","SUPER CANAL");
   if(iSup<0) iSup=achaParte(c=>c.replace(/\s/g,"").includes("SUPERCANAL"));
+  /* sem coluna Supercanal: usa ELEGIBILIDADE (ex.: "CAMPUS - HUNTER - ELEGÍVEL PRIMEIRO VENDEDOR") */
+  if(iSup<0) iSup=achaParte(c=>c.startsWith("ELEGIBILIDADE"));
   const iId=achaCol("ID MATRICULA","ID DA MATRICULA","COD MATRICULA","CODIGO MATRICULA","CODIGO DA MATRICULA","NUMERO MATRICULA","NUM MATRICULA","MATRICULA","RA");
   const iCpf=achaCol("CPF","CPF DO ALUNO","CPF ALUNO");
   r.colConv=iConv>=0; r.colSup=iSup>=0; r.idUsado=iId>=0?cab.cols[iId]:(iCpf>=0?"CPF + CURSO + DT MATRICULA":null);
@@ -4099,7 +4102,7 @@ function analisarPlanilha(m,opt){
     if(bruto) a=AUTORIZADOS.find(x=>x.n===normTxt(bruto));
     else if(iConv>=0){const bc=String(row[iConv]??"").trim(), c2=bc?acharConv(bc):null, sup=iSup>=0?normTxt(row[iSup]):"";
       r.diag.brancos++; if(bc) r.diag.comConv++; if(c2) r.diag.doRanking++; else if(bc) r.diag.foraRanking[bc]=(r.diag.foraRanking[bc]||0)+1;
-      if(c2&&sup.includes("HUNTER")){a=c2;via="conv";} else if(c2) r.diag.naoHunter[sup||"(vazio)"]=(r.diag.naoHunter[sup||"(vazio)"]||0)+1;}
+      if(c2){a=c2;via="conv";}}  /* relatório do Consulta CPF já é todo Hunter: não depende de Supercanal */
     else if(!bruto) r.diag.brancos++;
     if(!a){const k=bruto||"(vendedor em branco)";r.outros[k]=(r.outros[k]||0)+1;continue;}
     const fmtTxt=String(row[iF]??"").trim(), fmt=fmtDe(fmtTxt), curso=String(row[iC]??"").trim();
@@ -4251,11 +4254,11 @@ function conferenciaHTML(I2){
     </div>
     ${A.idUsado?`<p class="nota-dup">Sem duplicidade: cada matrícula conta uma vez, pelo identificador <b>${esc(A.idUsado)}</b>${A.duplicadas?` · <b>${A.duplicadas}</b> linha(s) repetida(s) ignorada(s)`:" · nenhuma repetida"}. Matrícula já gravada em outra importação do mês também não conta de novo.</p>`:`<p class="nota-dup">Linhas iguais não são excluídas automaticamente: sem um identificador individual, duas linhas iguais podem ser matrículas diferentes.</p>`}
     <details class="revisao"${A.colConv?" open":""}><summary>Atribuição por consultor · Primeiro vendedor × Consultor de conversão</summary>
-      ${A.colConv?(A.colSup?"":`<div class="alerta erro">Coluna Supercanal não encontrada: nenhuma matrícula foi recuperada pela conversão.</div>`):`<div class="alerta info">Coluna CONSULTOR DE CONVERSÃO não encontrada nesta planilha: só PRIM VENDEDOR foi usado.</div>`}
-      ${A.diag?`<p class="nota-dup">Colunas lidas: conversão = <b>${esc(A.diag.colConv||"não encontrada")}</b> · supercanal = <b>${esc(A.diag.colSup||"não encontrada")}</b> · linhas com PRIM VENDEDOR em branco: <b>${A.diag.brancos}</b> · com consultor de conversão: <b>${A.diag.comConv}</b> · consultor do ranking: <b>${A.diag.doRanking}</b></p>
+      ${A.colConv?"":`<div class="alerta info">Coluna CONSULTOR DE CONVERSÃO não encontrada nesta planilha: só PRIM VENDEDOR foi usado.</div>`}
+      ${A.diag?`<p class="nota-dup">Coluna de conversão lida: <b>${esc(A.diag.colConv||"não encontrada")}</b> · linhas com PRIM VENDEDOR em branco: <b>${A.diag.brancos}</b> · com consultor de conversão: <b>${A.diag.comConv}</b> · consultor do ranking: <b>${A.diag.doRanking}</b></p>
       ${Object.keys(A.diag.naoHunter).length?`<p class="nota-dup">Do ranking, mas Supercanal diferente de Hunter (não atribuídas): ${Object.entries(A.diag.naoHunter).map(([k,v])=>esc(k)+" "+v).join(" · ")}</p>`:""}`:""}
       <table class="rev-tab"><thead><tr><th>Consultor</th><th>Primeiro vendedor</th><th>Recuperadas pela conversão</th><th>Total</th></tr></thead><tbody>${Object.values(A.origem||{}).sort((x,y)=>(y.prim+y.conv)-(x.prim+x.conv)).map(o=>`<tr><td>${esc(o.nome)}</td><td>${o.prim}</td><td>${o.conv}</td><td><b>${o.prim+o.conv}</b></td></tr>`).join("")}</tbody></table>
-      <p class="nota-dup">Conversão só é usada quando PRIM VENDEDOR está em branco, o consultor é do ranking e o Supercanal é Hunter. Nunca as duas na mesma matrícula.</p></details>
+      <p class="nota-dup">Conversão só é usada quando PRIM VENDEDOR está em branco ou "SEM VENDEDOR" e o consultor de conversão é do ranking. Nunca as duas na mesma matrícula.</p></details>
     ${comps.length?comps.map(blocoComp).join(""):`<div class="alerta erro">Nenhuma linha com DT MATRICULA válida. Nada pode ser atribuído a um mês.</div>`}
     ${inc.length?`<details class="revisao" open><summary>Revisar ${inc.length} ${inc.length===1?"registro inconsistente":"registros inconsistentes"}</summary>
       <p>Linhas sem DT MATRICULA válida ou com formato fora dos quatro reconhecidos nunca são atribuídas. Curso em branco só entra se você marcar.</p>
