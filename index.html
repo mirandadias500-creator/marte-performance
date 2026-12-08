@@ -4072,18 +4072,32 @@ function analisarPlanilha(m,opt){
     return {erro:`Coluna obrigatória ausente: ${COL_OBRIG.filter(c=>!melhor.cols.includes(c)).join(", ")}.`,encontradas:melhor.cols};
   }
   const iV=cab.cols.indexOf("PRIM VENDEDOR"),iF=cab.cols.indexOf("FORMATO OFERTA"),iC=cab.cols.indexOf("CURSO"),iD=cab.cols.indexOf(COL_DATA);
-  const r={linhaCab:cab.linha+1,linhasLidas:0,nove:0,outros:{},registros:[]};
+  const r={linhaCab:cab.linha+1,linhasLidas:0,nove:0,outros:{},registros:[],origem:{},duplicadas:0};
+  /* atribuição: 1º PRIM VENDEDOR; só se estiver em branco, CONSULTOR DE CONVERSÃO (consultor do ranking + Supercanal Hunter). Nunca os dois. */
+  const achaCol=(...ns)=>{for(const n of ns){const k=cab.cols.indexOf(n);if(k>=0)return k;}return -1;};
+  const iConv=achaCol("CONSULTOR DE CONVERSAO","CONSULTOR CONVERSAO","CONSULTOR DA CONVERSAO");
+  const iSup=achaCol("SUPERCANAL","SUPER CANAL");
+  const iId=achaCol("ID MATRICULA","ID DA MATRICULA","COD MATRICULA","CODIGO MATRICULA","CODIGO DA MATRICULA","NUMERO MATRICULA","NUM MATRICULA","MATRICULA","RA");
+  const iCpf=achaCol("CPF","CPF DO ALUNO","CPF ALUNO");
+  r.colConv=iConv>=0; r.colSup=iSup>=0; r.idUsado=iId>=0?cab.cols[iId]:(iCpf>=0?"CPF + CURSO + DT MATRICULA":null);
+  const vistos=new Set();
   for(let i=cab.linha+1;i<m.length;i++){
     const row=m[i]||[]; if(!row.some(v=>String(v).trim()!=="")) continue;
     r.linhasLidas++;
-    const bruto=String(row[iV]??"").trim(), a=AUTORIZADOS.find(x=>x.n===normTxt(bruto));
+    const bruto=String(row[iV]??"").trim(); let a=null, via="prim";
+    if(bruto) a=AUTORIZADOS.find(x=>x.n===normTxt(bruto));
+    else if(iConv>=0){const bc=String(row[iConv]??"").trim(), c2=bc?AUTORIZADOS.find(x=>x.n===normTxt(bc)):null;
+      if(c2&&iSup>=0&&/\bHUNTER\b/.test(normTxt(row[iSup]))){a=c2;via="conv";}}
     if(!a){const k=bruto||"(vendedor em branco)";r.outros[k]=(r.outros[k]||0)+1;continue;}
-    r.nove++;
     const fmtTxt=String(row[iF]??"").trim(), fmt=fmtDe(fmtTxt), curso=String(row[iC]??"").trim();
     const dtTxt=String(row[iD]??"").trim(), dt=lerDataMatricula((raw[i]||[])[iD],dtTxt);
+    const idv=iId>=0?String(row[iId]??"").trim():"", cpfv=iCpf>=0?String(row[iCpf]??"").replace(/\D/g,""):"";
+    const chave=idv?"id:"+normTxt(idv):(cpfv.length===11?"cpf:"+cpfv+"|"+normTxt(curso)+"|"+(dt||""):null);
+    if(chave){if(vistos.has(chave)){r.duplicadas++;continue;}vistos.add(chave);}
+    r.nove++; const o=r.origem[a.login]||(r.origem[a.login]={nome:a.nome,prim:0,conv:0}); o[via]++;
     let problema=null;
     if(!dt) problema="data"; else if(!fmt) problema="formato"; else if(!curso) problema="curso";
-    r.registros.push({linha:i+1,login:a.login,nome:a.nome,fmtTxt,fmt,curso,dt,dtTxt,comp:dt?dt.slice(0,7):null,problema});
+    r.registros.push({linha:i+1,login:a.login,nome:a.nome,fmtTxt,fmt,curso,dt,dtTxt,comp:dt?dt.slice(0,7):null,problema,via,chave});
   }
   r.comps=[...new Set(r.registros.map(x=>x.comp).filter(Boolean))].sort();
   r.parecidos=Object.keys(r.outros).map(nome=>{const t=normTxt(nome).split(" ");
@@ -4222,7 +4236,11 @@ function conferenciaHTML(I2){
       <div><small>Registros inconsistentes</small><b class="num" style="color:${inc.length?'var(--vermelho)':'inherit'}">${inc.length}</b></div>
       <div class="dest"><small>Matrículas que serão atribuídas</small><b class="num">${L.length}</b><em>${nMeta} entram nas metas · ${L.length-nMeta} EAD Extra</em></div>
     </div>
-    <p class="nota-dup">Linhas iguais não são excluídas automaticamente: sem um identificador individual, duas linhas iguais podem ser matrículas diferentes.</p>
+    ${A.idUsado?`<p class="nota-dup">Sem duplicidade: cada matrícula conta uma vez, pelo identificador <b>${esc(A.idUsado)}</b>${A.duplicadas?` · <b>${A.duplicadas}</b> linha(s) repetida(s) ignorada(s)`:" · nenhuma repetida"}. Matrícula já gravada em outra importação do mês também não conta de novo.</p>`:`<p class="nota-dup">Linhas iguais não são excluídas automaticamente: sem um identificador individual, duas linhas iguais podem ser matrículas diferentes.</p>`}
+    <details class="revisao"${A.colConv?" open":""}><summary>Atribuição por consultor · Primeiro vendedor × Consultor de conversão</summary>
+      ${A.colConv?(A.colSup?"":`<div class="alerta erro">Coluna Supercanal não encontrada: nenhuma matrícula foi recuperada pela conversão.</div>`):`<div class="alerta info">Coluna CONSULTOR DE CONVERSÃO não encontrada nesta planilha: só PRIM VENDEDOR foi usado.</div>`}
+      <table class="rev-tab"><thead><tr><th>Consultor</th><th>Primeiro vendedor</th><th>Recuperadas pela conversão</th><th>Total</th></tr></thead><tbody>${Object.values(A.origem||{}).sort((x,y)=>(y.prim+y.conv)-(x.prim+x.conv)).map(o=>`<tr><td>${esc(o.nome)}</td><td>${o.prim}</td><td>${o.conv}</td><td><b>${o.prim+o.conv}</b></td></tr>`).join("")}</tbody></table>
+      <p class="nota-dup">Conversão só é usada quando PRIM VENDEDOR está em branco, o consultor é do ranking e o Supercanal é Hunter. Nunca as duas na mesma matrícula.</p></details>
     ${comps.length?comps.map(blocoComp).join(""):`<div class="alerta erro">Nenhuma linha com DT MATRICULA válida. Nada pode ser atribuído a um mês.</div>`}
     ${inc.length?`<details class="revisao" open><summary>Revisar ${inc.length} ${inc.length===1?"registro inconsistente":"registros inconsistentes"}</summary>
       <p>Linhas sem DT MATRICULA válida ou com formato fora dos quatro reconhecidos nunca são atribuídas. Curso em branco só entra se você marcar.</p>
@@ -4267,11 +4285,13 @@ async function confirmarImportacao(){
     const por={}; Lc.forEach(x=>{const p=por[x.login]||(por[x.login]={pres:0,semi:0,eadp:0,extra:0});p[x.fmt]++;});
     const resumo={competencia_por:"DT MATRICULA",data_base:I2.dataBase,linhas_lidas:A.linhasLidas,linhas_nove:A.nove,meses_no_arquivo:A.comps,
       outros:Object.values(A.outros).reduce((a,b)=>a+b,0),inconsistencias:A.registros.filter(x=>x.problema).length,
-      datas_invalidas:A.registros.filter(x=>x.problema==="data").length,atribuidas:Lc.length,por_consultor:por};
+      datas_invalidas:A.registros.filter(x=>x.problema==="data").length,atribuidas:Lc.length,por_consultor:por,
+      via_conversao:Lc.filter(x=>x.via==="conv").length,duplicadas_no_arquivo:A.duplicadas||0};
     try{
       if(MODO==="supabase"){
         const idDe=login=>IDS[login];
-        const linhas=Lc.map(x=>({consultor_id:idDe(x.login),formato:FMT_DB_INV[x.fmt],curso:x.curso,dt:x.dt}));
+        const hx=async t=>t?[...new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(t)))].map(b=>b.toString(16).padStart(2,"0")).join(""):null;
+        const linhas=await Promise.all(Lc.map(async x=>({consultor_id:idDe(x.login),formato:FMT_DB_INV[x.fmt],curso:x.curso,dt:x.dt,chave:await hx(x.chave)})));
         const {error}=await S.sb.rpc("mp_confirmar_importacao",{p_comp:comp+"-01",p_arquivo:I2.arquivo,p_modo:modo,p_usa_cpf:false,p_resumo:resumo,p_linhas:linhas,p_data_base:I2.dataBase});
         if(error) throw new Error(error.message);
       } else {
