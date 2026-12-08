@@ -4093,7 +4093,9 @@ function analisarPlanilha(m,opt){
   for(let i=cab.linha+1;i<m.length;i++){
     const row=m[i]||[]; if(!row.some(v=>String(v).trim()!=="")) continue;
     r.linhasLidas++;
-    const bruto=String(row[iV]??"").trim(); let a=null, via="prim";
+    /* PRIM VENDEDOR "vazio" também quando vem como traço, N/A, NULL, 0 etc. (padrão de exportação do BI) */
+    let bruto=String(row[iV]??"").trim(); if(/^(-+|—|–|\.|0|N\/?A|#N\/?D|#N\/?A|NULL|NONE|NAN|\(BLANK\)|\(VAZIO\)|\(EM BRANCO\)|VAZIO|EM BRANCO|SEM VENDEDOR|NAO INFORMADO|NÃO INFORMADO)$/i.test(bruto)) bruto="";
+    let a=null, via="prim";
     if(bruto) a=AUTORIZADOS.find(x=>x.n===normTxt(bruto));
     else if(iConv>=0){const bc=String(row[iConv]??"").trim(), c2=bc?acharConv(bc):null, sup=iSup>=0?normTxt(row[iSup]):"";
       r.diag.brancos++; if(bc) r.diag.comConv++; if(c2) r.diag.doRanking++; else if(bc) r.diag.foraRanking[bc]=(r.diag.foraRanking[bc]||0)+1;
