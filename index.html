@@ -3793,7 +3793,9 @@ const CURSOS_EXTRA=["Administração","Pedagogia","Gestão de RH","Ciências Con
    e das metas cadastradas pelo gestor.
    ===================================================================== */
 const normTxt=s=>String(s??"").normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/\s+/g," ").trim();
-const AUTORIZADOS=EQUIPE.filter(e=>!e.pos).map(e=>({login:e.login,nome:e.nome,completo:e.completo,n:normTxt(e.completo)}));
+/* consultores que entraram depois (realizado vem da planilha pelo nome completo em PRIM VENDEDOR) */
+const NOVOS_IMPORT=[{login:"luisa",nome:"Luisa Pavani",completo:"LUISA VITORIA PAVANI"}];
+const AUTORIZADOS=EQUIPE.filter(e=>!e.pos).concat(NOVOS_IMPORT).map(e=>({login:e.login,nome:e.nome,completo:e.completo,n:normTxt(e.completo)}));
 const FMT_MAP={"PRESENCIAL":"pres","SEMIPRESENCIAL":"semi","EAD+PRATICA":"eadp","EAD":"extra"};
 const FMT_ROT={pres:"Presencial",semi:"Semipresencial",eadp:"EAD + Prática",extra:"EAD Extra"};
 const FMT_DB={presencial:"pres",semipresencial:"semi",ead_pratica:"eadp",ead_extra:"extra"};
