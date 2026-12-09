@@ -274,7 +274,7 @@ body.tabvel .filters .seg{display:none}
 .vmodes button{font-size:13px;padding:9px 18px}
 .vmodes button.on,.vsort button.on,.vweeks button.on{background:linear-gradient(180deg,#60A5FA,#2563EB);color:#fff;border-color:#2563EB;box-shadow:0 4px 12px -5px rgba(37,99,235,.8)}
 .vweeks span{font-size:11px;color:var(--muted);font-weight:700}.vweeks small{font-weight:600;opacity:.8;font-size:10.5px}
-.vsort{margin:0 0 10px}
+.vsort{margin:0 0 10px}.vfil{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}.vfil button{font:800 12px var(--display);border:1px solid var(--line,#ddd6f3);background:#fff;color:var(--ink2,#3b2a66);border-radius:999px;padding:7px 13px;cursor:pointer}.vfil button small{font-weight:700;opacity:.65;margin-left:3px}.vfil button.on{background:#2a1458;color:#fff;border-color:#2a1458}.vfil button.on small{opacity:.85}.vc-k2.vc-nv{grid-template-columns:1fr}.vc-k2 .now.v-n b{color:var(--ink2)}
 .vscope{font-size:12.5px;color:var(--ink2);margin-top:10px}.vscope b{color:var(--ink)}
 .vnote{font-size:12px;color:var(--ink2);background:#EFF6FF;border:1px solid rgba(59,130,246,.3);border-radius:10px;padding:7px 10px;margin-top:10px}
 .vcfg{display:flex;flex-direction:column;gap:8px;margin-top:12px;padding:12px;border-radius:12px;background:#fff;border:1px dashed rgba(59,130,246,.45);font-size:12.5px}
@@ -1583,6 +1583,7 @@ var VDEF={acel:15,desac:15,rec:70,dias:"uteis"};
 function velCfg(){var c=CFG.vel||{},o={};for(var k in VDEF)o[k]=c[k]!=null?c[k]:VDEF[k];return o}
 var VMODES=[["3d","Últimos 3 dias"],["semana","Semana a semana"],["mes","Mês a mês"],["ciclo","Ciclo completo"]];
 var VSORT=[["acc","Maior aceleração"],["vel","Maior velocidade atual"],["vol","Maior volume"],["rec","Maior recuperação"],["desac","Maior desaceleração"]];
+var VFIL=[["todos","Todos",[]],["g","🟢 Acelerou",["g"]],["b","🔵 Voltou a acelerar",["b"]],["y","🟡 Manteve",["y"]],["r","🔴 Desacelerou",["r"]],["n","⚪ Sem histórico / sem matrícula",["n","z"]]];
 var VST={g:["Acelerando","🟢","▲"],y:["Estável","🟡","▶"],r:["Desacelerando","🔴","▼"],b:["Em recuperação","🔵","↗"],n:["Sem histórico","⚪","–"],z:["Sem matrícula","⚪","–"]};
 function v1(v){return v==null?"–":nf(v,v>=10?0:1)}
 function vpc(a){return a==null?"":(a>=0?"+":"")+nf(a*100)+"%"}
@@ -1626,7 +1627,8 @@ function velMeta(V,c){var pk=V.cpk&&V.cpk[c]||V.pk,D=V.end,M=CFG.metas[pk]||{},d
 function velNeed(V,meta,s){if(!meta)return null;var mk=dkey(V.end).slice(0,7),real=0;V.W.forEach(function(d,i){if(dkey(d).slice(0,7)===mk)real+=s[i]});
   var me=new Date(V.end.getFullYear(),V.end.getMonth()+1,0),rest=bizCount(addD(V.end,1),me);return {meta:meta,real:real,falta:Math.max(0,meta-real),rest:rest,need:rest?Math.max(0,meta-real)/rest:null}}
 function velAll(X){var V=velData(X),w=velWin(V,STATE.velM||"3d");
-  var L=V.cons.map(function(c){var m=velMet(V,V.cnt[c],w);m.c=c;m.meta=velNeed(V,velMeta(V,c),V.cnt[c]);return m});
+  var L=V.cons.map(function(c){var m=velMet(V,V.cnt[c],w);m.c=c;m.meta=velNeed(V,velMeta(V,c),V.cnt[c]);
+    var sc=V.cnt[c],f0=-1;for(var i=0;i<sc.length;i++){if(sc[i]){f0=i;break}}if(m.tc>0&&w.cur.length&&f0>=w.cur[0]&&m.vp!=null){m.novo=true;m.vp=null;m.acc=null;m.zero=false}return m});
   var ps=L.filter(function(m){return m.vp!=null}),avgP=ps.length?ps.reduce(function(a,m){return a+m.vp},0)/ps.length:0;
   L.forEach(function(m){m.st=velStatus(m,V.C,avgP)});
   var U=velMet(V,V.u,w),mU=0,any=false;L.forEach(function(m){if(m.meta){mU+=m.meta.meta;any=true}});U.meta=any?velNeed(V,mU,V.u):null;U.st=velStatus(U,V.C,0);
@@ -1679,13 +1681,13 @@ function velTab(X){
     '<div class="vsort">'+VSORT.map(function(z){return '<button type="button" data-vs="'+z[0]+'" class="'+(so===z[0]?'on':'')+'">'+z[1]+'</button>'}).join('')+'</div><div class="vrk">'+
     R.map(function(m,i){return '<button type="button" class="vri v-'+m.st+(i<3?' t'+(i+1):'')+'" data-vc="'+esc(m.c)+'"><span class="p">'+(i<3?['🥇','🥈','🥉'][i]:(i+1)+'º')+'</span>'+vAv(m.c,40,m.st)+'<span class="nm">'+esc(m.c)+'<small>'+vChip(m.st)+'</small></span><span class="vv">'+(so==="vel"?v1(m.vp)+' → <b>'+v1(m.vc)+'</b><small>/dia</small>':(m.vp==null?'–':m.tp)+' → <b>'+m.tc+'</b><small> matrículas</small>')+'</span><span class="rv">'+rv(m)+'</span></button>'}).join('')+'</div></section>';
   /* ---------- cards ---------- */
-  s+='<section id="vcards"><div class="vhead">'+vt('c')+'<span><b>👤 Consultores</b> · clique no card para ver a evolução completa</span></div><p class="vq vq2"><b>O que mostra:</b> um card por consultor. A frase colorida diz se <b>você acelerou, desacelerou ou manteve o ritmo</b>. Embaixo, as matrículas reais de antes e de agora, com as datas, sempre com a mesma quantidade de dias.</p><div class="vcards">'+
-    R.slice().sort(function(a,b){return ak(b)-ak(a)||b.vc-a.vc||a.c.localeCompare(b.c)}).map(function(m){var f=vFr(m,1),P=vPer(V,w),mt=m.meta;
+  s+='<section id="vcards"><div class="vhead">'+vt('c')+'<span><b>👤 Consultores</b> · clique no card para ver a evolução completa</span></div><p class="vq vq2"><b>O que mostra:</b> um card por consultor. A frase colorida diz se <b>você acelerou, desacelerou ou manteve o ritmo</b>. Embaixo, as matrículas reais de antes e de agora, com as datas, sempre com a mesma quantidade de dias.</p><div class="vfil">'+VFIL.map(function(z){var n=z[0]==="todos"?R.length:R.filter(function(m){return z[2].indexOf(m.st)>=0}).length;return '<button type="button" data-vf="'+z[0]+'" class="'+((STATE.velF||"todos")===z[0]?'on':'')+'">'+z[1]+' <small>'+n+'</small></button>'}).join('')+'</div><div class="vcards">'+
+    R.slice().sort(function(a,b){return ak(b)-ak(a)||b.vc-a.vc||a.c.localeCompare(b.c)}).filter(function(m){var z=VFIL.filter(function(q){return q[0]===(STATE.velF||"todos")})[0];return !z||z[0]==="todos"||z[2].indexOf(m.st)>=0}).map(function(m){var f=vFr(m,1),P=vPer(V,w),mt=m.meta;
       return '<button type="button" class="vcard v-'+m.st+'" data-vc="'+esc(m.c)+'"><div class="vc-h">'+vAv(m.c,60,m.st)+'<div><div class="vc-n">'+esc(m.c)+(V.mix&&V.cpk[m.c]==="pos"?' <span class="vpos">Pós</span>':'')+'</div><small class="vc-ac">Acumulado no ciclo: <b>'+vMat(m.cyc)+'</b></small></div></div>'+
         '<div class="vc-fr v-'+m.st+'"><span class="ic">'+f.ic+'</span><b>'+f.tx+'</b>'+(f.pc?'<em>'+f.pc+'</em>':'')+'</div>'+
-        '<div class="vc-k2"><div><span>Antes</span><b class="bs">'+(m.vp==null?'–':m.tp)+'</b><small>'+(m.vp==null?'sem período anterior':P.a)+'</small></div><div class="vc-dl d-'+(m.vp==null?'n':m.tc>m.tp?'g':m.tc<m.tp?'r':'y')+'">'+(m.vp==null?'–':(m.tc>m.tp?'▲ +':m.tc<m.tp?'▼ ':'＝ ')+(m.tc-m.tp))+'<small>mat.</small></div><div class="now v-'+m.st+'"><span>Agora</span><b>'+m.tc+'</b><small>'+P.b+'</small></div></div>'+
+        (m.novo?'<div class="vc-k2 vc-nv"><div class="now v-n"><span>Volume atual</span><b>'+m.tc+'</b><small>'+P.b+'</small></div></div>':'<div class="vc-k2"><div><span>Antes</span><b class="bs">'+(m.vp==null?'–':m.tp)+'</b><small>'+(m.vp==null?'sem período anterior':P.a)+'</small></div><div class="vc-dl d-'+(m.vp==null?'n':m.tc>m.tp?'g':m.tc<m.tp?'r':'y')+'">'+(m.vp==null?'–':(m.tc>m.tp?'▲ +':m.tc<m.tp?'▼ ':'＝ ')+(m.tc-m.tp))+'<small>mat.</small></div><div class="now v-'+m.st+'"><span>Agora</span><b>'+m.tc+'</b><small>'+P.b+'</small></div></div>')+
         (m.vp==null?'':vBars2(m.tp,m.tc,"Antes","Agora",function(v){return v+" mat."}))+
-        '<div class="vc-f">'+(m.vp==null?'':(m.tc-m.tp>=0?'+':'')+(m.tc-m.tp)+' matrícula'+(Math.abs(m.tc-m.tp)===1?'':'s')+' · ')+P.n+' dia'+(P.n>1?'s':'')+' em cada período'+'</div></button>'}).join('')+'</div></section>';
+        '<div class="vc-f">'+(m.novo?'Entrou neste período · sem base anterior para comparar':(m.vp==null?'':(m.tc-m.tp>=0?'+':'')+(m.tc-m.tp)+' matrícula'+(Math.abs(m.tc-m.tp)===1?'':'s')+' · ')+P.n+' dia'+(P.n>1?'s':'')+' em cada período')+'</div></button>'}).join('')+'</div></section>';
   /* ---------- semana a semana ---------- */
   var wi=STATE.velW==null||STATE.velW>=V.WK.length?V.WK.length-1:STATE.velW,cw=V.WK[wi].ix,pw=wi>0?V.WK[wi-1].ix:[],k=cw.length,pe=pw.length>=k?pw.slice(0,k):pw;
   var sm=function(sr,Li){return Li.reduce(function(a,i){return a+sr[i]},0)};
@@ -1715,8 +1717,8 @@ function velLine(V){var wk=V.WK.map(function(k,i){var t=k.ix.reduce(function(a,j
     '<line x1="'+pl+'" x2="'+(Wd-pr)+'" y1="'+y(avg)+'" y2="'+y(avg)+'" class="av"/>'+
     '<polyline points="'+pts+'" class="ln"/>'+wk.map(function(k,i){var p=i?wk[i-1]:null,c=!p?'n':k.v>p.v+1e-9?'g':k.v<p.v-1e-9?'r':'y';return '<g><title>S'+(i+1)+' ('+fxD(V,k.ix)+'): '+k.t+' matrículas em '+k.ix.length+' dia(s) = '+v1(k.v)+'/dia</title><circle cx="'+x(i)+'" cy="'+y(k.v)+'" r="6" class="pt '+c+'"/><text x="'+x(i)+'" y="'+(y(k.v)-11)+'" text-anchor="middle" class="vl">'+v1(k.v)+'</text><text x="'+x(i)+'" y="'+(H-pb+16)+'" text-anchor="middle" class="xl">S'+(i+1)+'</text><text x="'+x(i)+'" y="'+(H-pb+28)+'" text-anchor="middle" class="xd">'+ddmm(V.W[k.ix[0]])+'</text></g>'}).join('')+'</svg>';
   return '<div class="vlw"><div class="vlh"><b>📈 Velocidade da unidade semana a semana</b><span>matrículas por dia em cada semana · ponto verde = subiu em relação à semana anterior, vermelho = caiu · linha tracejada = média do ciclo ('+v1(avg)+'/dia)</span></div>'+g+'</div>'}
-function vFr(m,voce){var st=m.st,V=voce?"Você ":"";var F={g:["🚀",V+(voce?"acelerou":"Acelerou")],b:["↗",voce?"Você voltou a acelerar":"Voltou a acelerar"],r:["⬇",V+(voce?"desacelerou":"Desacelerou")],y:["＝",voce?"Você manteve o ritmo":"Manteve o ritmo"],n:["–","Sem período anterior para comparar"],z:["–","Sem matrícula nos dois períodos"]}[st];
-  var pc=st==="n"||st==="z"?"":m.zero?"saiu do zero":m.acc!=null?vpc(m.acc):"";return {st:st,ic:F[0],tx:F[1],pc:pc}}
+function vFr(m,voce){var st=m.st,V=voce?"Você ":"";var F={g:["🚀",V+(voce?"acelerou":"Acelerou")],b:["↗",voce?"Você voltou a acelerar":"Voltou a acelerar"],r:["⬇",V+(voce?"desacelerou":"Desacelerou")],y:["＝",voce?"Você manteve o ritmo":"Manteve o ritmo"],n:["–",m.novo?"Sem histórico anterior":"Sem período anterior para comparar"],z:["–","Sem matrícula nos dois períodos"]}[st];
+  var pc=m.novo?"":st==="n"||st==="z"?"":m.zero?"saiu do zero":m.acc!=null?vpc(m.acc):"";return {st:st,ic:F[0],tx:F[1],pc:pc}}
 function vMat(n){return n+' matrícula'+(n===1?'':'s')}
 function vPer(V,w){return {a:fxD(V,w.prev),b:fxD(V,w.cur),n:w.cur.length}}
 function velMod(V,w){var O=["Presencial","Semipresencial","EAD","EAD + Prática"],ks=Object.keys(V.mod).sort(function(a,b){var x=O.indexOf(a),y=O.indexOf(b);return (x<0?9:x)-(y<0?9:y)||a.localeCompare(b)});if(!ks.length)return '';
@@ -1753,6 +1755,7 @@ function velModal(c){var X=window.__X,A=velAll(X),V=A.V,m=A.L.filter(function(x)
 function wireVel(){
   document.querySelectorAll("[data-vm]").forEach(function(b){b.onclick=function(){STATE.velM=b.getAttribute("data-vm");save();render()}});
   document.querySelectorAll("[data-vw]").forEach(function(b){b.onclick=function(){STATE.velW=+b.getAttribute("data-vw");render()}});
+  document.querySelectorAll("[data-vf]").forEach(function(b){b.onclick=function(){STATE.velF=b.getAttribute("data-vf");var y=window.scrollY;render();window.scrollTo(0,y)}});
   document.querySelectorAll("[data-vs]").forEach(function(b){b.onclick=function(){STATE.velS=b.getAttribute("data-vs");save();render()}});
   document.querySelectorAll("[data-vgo]").forEach(function(b){b.onclick=function(){var e=document.getElementById(b.getAttribute("data-vgo"));if(e)e.scrollIntoView({behavior:"smooth",block:"start"})}});
   document.querySelectorAll("[data-vc]").forEach(function(b){b.onclick=function(){velModal(b.getAttribute("data-vc"))}});
