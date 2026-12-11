@@ -3716,7 +3716,7 @@ var _wc35=wireCtl;wireCtl=function(){_wc35();var b=byId2("cx-dir");if(b)b.onclic
 '.pm-h h2{text-align:left;margin:0;font-size:18px;font-weight:900;letter-spacing:-.2px;color:#2A2440}.pm-sec.dz .pm-h h2{color:#9A3412}',
 '.pm-h p{margin:3px 0 0;color:#6B6580;font-size:12.5px}.pm-h .pm-act{display:flex;gap:8px;flex-wrap:wrap}',
 '.pm-btn{border:1.5px solid #E4E0F0;background:#fff;border-radius:12px;padding:8px 14px;font-weight:800;font-size:13px;font-family:inherit;cursor:pointer;color:#4B4560}.pm-btn.or{background:linear-gradient(180deg,#FF9A5C,#F36C21);color:#fff;border-color:#E05A12}',
-'.pm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}',
+'.cv-ls{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;margin:0 0 12px}.cv-l{display:flex;gap:12px;align-items:center;border-radius:16px;padding:14px 16px;border:1.5px solid;background:#fff}.cv-l .ic{font-size:30px;line-height:1}.cv-l small{display:block;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B6580}.cv-l b{display:block;font-size:21px;font-weight:900;line-height:1.15;margin:2px 0}.cv-l em{display:block;font-style:normal;font-size:12px;color:#6B6580;font-weight:600}.cv-l.g{border-color:#86EFAC;background:linear-gradient(135deg,#F0FDF4,#fff)}.cv-l.g b{color:#15803D}.cv-l.r{border-color:#FCA5A5;background:linear-gradient(135deg,#FEF2F2,#fff)}.cv-l.r b{color:#DC2626}.cv-l.y{border-color:#FDE68A;background:linear-gradient(135deg,#FFFBEB,#fff)}.cv-l.y b{color:#B45309}.cv-l.n{border-color:#E5E7EB;background:#F9FAFB}.cv-l.n b{color:#6B7280}.cv-p{display:inline-block;border-radius:999px;padding:2px 9px;font-size:11.5px;font-weight:800;white-space:nowrap}.cv-p.g{background:#DCFCE7;color:#15803D}.cv-p.r{background:#FEE2E2;color:#DC2626}.cv-p.y{background:#FEF3C7;color:#B45309}.cv-p.n{color:#9CA3AF}.pm-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(128px,1fr));gap:10px}',
 '.pm-k{border-radius:16px;padding:12px 14px;background:#FAF9FD;border:1px solid #EFEBF8;min-width:0}.pm-sec.dz .pm-k{background:#fff;border-color:#FDE3CF}',
 '.pm-k small{display:block;font-size:11px;font-weight:800;letter-spacing:.3px;text-transform:uppercase;color:#6B6580}.pm-k b{display:block;font-size:26px;font-weight:900;color:#2A2440;line-height:1.15;margin-top:4px}',
 '.pm-k span{display:block;font-size:11.5px;color:#8A849C;margin-top:2px}.pm-sec .pm-k.hl{background:linear-gradient(135deg,#FF9A5C,#F36C21);border-color:#F36C21}.pm-k.hl small,.pm-k.hl span{color:#FFF1E6}.pm-k.hl b{color:#fff}',
@@ -3876,11 +3876,19 @@ function pmSecCurva(X){var C=dzCfg(),dias=pmDias(C.ref,C.sab),fimD=pd(C.fim),hoj
   var cv=pmCurva(C,dias,S.cons,iH,fimD),iC=Math.max(0,iH),real=iH<0?0:cv.R[iC]||0,hAc=iH<0?0:cv.H[iC],pAc=iH<0?0:cv.P[iC],gapAt=C.gap-(real-hAc),dif=real-hAc;
   var mp={};C.curva.forEach(function(c){mp[c[0]]=+c[1]||0});var ant=dias.map(function(x){return mp[x.k]||0});
   var hojeOk=iH>=0&&iH<dias.length?S.cons[iH]:0,antHoje=iH>=0&&iH<dias.length?ant[iH]:0;
-  var tab='<div class="pm-tw"><table class="pm-tb"><thead><tr><th>Data</th><th>Ano anterior</th><th>Ano atual</th><th>Diferença</th><th>Acum. ano anterior</th><th>Acum. ano atual</th><th>Plano acumulado</th></tr></thead><tbody>'+
+  var dHoje=hojeOk-antHoje,i3=Math.max(0,iH-3),dAnt=iH>=0?(cv.R[i3]||0)-(cv.H[i3]||0):0,acel=dif-dAnt;
+  var lv=function(cl,ic,t,big,sub){return '<div class="cv-l '+cl+'"><span class="ic">'+ic+'</span><div><small>'+t+'</small><b>'+big+'</b><em>'+sub+'</em></div></div>'};
+  var leitura='<div class="cv-ls">'+
+    (iH<0?lv("n","⏳","Hoje","Curva ainda não começou",""):(hojeOk===0&&antHoje===0?lv("n","＝","Hoje","Sem matrícula nos dois anos","0 em 2026 × 0 em 2025"):
+      lv(dHoje>0?"g":dHoje<0?"r":"y",dHoje>0?"📈":dHoje<0?"📉":"＝","Hoje · "+ddmm(dias[iH].d),dHoje>0?"Cresceu hoje: +"+nf(dHoje):dHoje<0?"Caiu hoje: −"+nf(-dHoje):"Empatou hoje",nf(hojeOk)+" em 2026 × "+nf(antHoje)+" em 2025")))+
+    lv(dif>0?"g":dif<0?"r":"y",dif>0?"✅":dif<0?"⚠️":"＝","No acumulado do mês",dif>0?"Crescendo: +"+nf(dif):dif<0?"Ainda abaixo: −"+nf(-dif):"Empatado com 2025",nf(real)+" em 2026 × "+nf(hAc)+" em 2025"+(pAc?" · plano "+(real>=pAc?"+"+nf(real-pAc)+" à frente":"−"+nf(pAc-real)+" atrás"):""))+
+    (iH<1?'':lv(acel>0?"g":acel<0?"r":"y",acel>0?"🚀":acel<0?"🐢":"➡️","Ritmo · últimos "+(iH-i3)+" dias",acel>0?"Acelerando":acel<0?"Desacelerando":"Ritmo estável",(acel>0?"diferença subiu ":acel<0?"diferença caiu ":"diferença ficou em ")+(acel===0?"":"de "+(dAnt>=0?"+":"−")+nf(Math.abs(dAnt))+" para ")+(dif>=0?"+":"−")+nf(Math.abs(dif))))+
+    '</div>';
+  var tab='<div class="pm-tw"><table class="pm-tb"><thead><tr><th>Data</th><th>Ano anterior</th><th>Ano atual</th><th>Diferença</th><th>No dia</th><th>Acum. ano anterior</th><th>Acum. ano atual</th><th>No acumulado</th><th>Plano acumulado</th></tr></thead><tbody>'+
     dias.map(function(x,i){if(!ant[i]&&!(i<=iH&&S.cons[i])&&i!==iH)return '';var at=i<=iH?S.cons[i]:null,df=at==null?null:at-ant[i];
-      return '<tr><td><b>'+ddmm(x.d)+'</b> <span class="pc">'+DOW[x.d.getDay()].slice(0,3)+'</span></td><td>'+nf(ant[i])+'</td><td>'+(at==null?"—":nf(at))+'</td><td style="color:'+(df==null?"#8A849C":df>=0?"#15803D":"#DC2626")+'">'+(df==null?"—":(df>0?"+":"")+nf(df))+'</td><td>'+nf(cv.H[i])+'</td><td>'+(cv.R[i]==null?"—":nf(cv.R[i]))+'</td><td>'+nf(cv.P[i])+'</td></tr>'}).join("")+'</tbody></table></div>';
+      return '<tr><td><b>'+ddmm(x.d)+'</b> <span class="pc">'+DOW[x.d.getDay()].slice(0,3)+'</span></td><td>'+nf(ant[i])+'</td><td>'+(at==null?"—":nf(at))+'</td><td style="color:'+(df==null?"#8A849C":df>=0?"#15803D":"#DC2626")+'">'+(df==null?"—":(df>0?"+":"")+nf(df))+'</td><td>'+(df==null?'<span class="cv-p n">—</span>':df>0?'<span class="cv-p g">▲ Cresceu</span>':df<0?'<span class="cv-p r">▼ Caiu</span>':'<span class="cv-p y">＝ Igual</span>')+'</td><td>'+nf(cv.H[i])+'</td><td>'+(cv.R[i]==null?"—":nf(cv.R[i]))+'</td><td>'+(cv.R[i]==null?'<span class="cv-p n">—</span>':(function(a){return a>0?'<span class="cv-p g">▲ +'+nf(a)+' acima</span>':a<0?'<span class="cv-p r">▼ −'+nf(-a)+' abaixo</span>':'<span class="cv-p y">＝ empatado</span>'})(cv.R[i]-cv.H[i]))+'</td><td>'+nf(cv.P[i])+'</td></tr>'}).join("")+'</tbody></table></div>';
   return '<section class="pm-sec dz" id="pm-curva"><div class="pm-h"><div><h2>📈 Curva de Dezembro · Ano anterior × Ano atual</h2><p>Somente Graduação · '+(f.cons?'<b>'+esc(f.cons)+'</b>':'Unidade completa')+' · Ano atual = só status OK (Cursando ou Pronta para refletir), pelo dia em que entrou como OK</p></div></div>'+
-    '<div class="pm-cards">'+pmK("Ano anterior até hoje",nf(hAc),"dez/2025 acumulado")+pmK("Ano atual até hoje",nf(real),"dez/2026 · status OK","hl")+pmK("Diferença",(dif>=0?"+":"−")+nf(Math.abs(dif)),dif>=0?"acima do ano anterior":"abaixo do ano anterior",dif>=0?"kpos":"kneg")+
+    leitura+'<div class="pm-cards">'+pmK("Ano anterior até hoje",nf(hAc),"dez/2025 acumulado")+pmK("Ano atual até hoje",nf(real),"dez/2026 · status OK","hl")+pmK("Diferença",(dif>=0?"+":"−")+nf(Math.abs(dif)),dif>=0?"acima do ano anterior":"abaixo do ano anterior",dif>=0?"kpos":"kneg")+
       pmK("Hoje · ano anterior",nf(antHoje),"entrou neste dia em 2025")+pmK("Hoje · ano atual",nf(hojeOk),"entraram como OK hoje","or")+
       pmK("Plano até hoje",nf(pAc),real>=pAc?"à frente: +"+nf(real-pAc):"abaixo: −"+nf(pAc-real),real>=pAc?"kpos":"kneg")+
       pmK("GAP inicial",nf(C.gap),"queda acumulada YoY","or")+pmK("GAP atualizado",gapAt<=0?"Zerado ✓":nf(gapAt),nf(C.gap)+" − diferença acumulada",gapAt<=0?"kpos":"or")+'</div>'+
@@ -4307,175 +4315,6 @@ function formOk(d,res){
     '<button class="bt-btn" id="fm-nova" type="button">REGISTRAR OUTRA MATRÍCULA</button></div></main>';
   confete();document.getElementById("fm-nova").onclick=function(){formTela()}}
 function confete(){var c=document.createElement("div");c.className="fm-conf";for(var i=0;i<60;i++){var s=document.createElement("i");s.style.left=Math.random()*100+"%";s.style.animationDelay=(Math.random()*.6)+"s";s.style.background=["#f4c552","#fff3c4","#a78bfa","#ffffff"][i%4];c.appendChild(s)}document.body.appendChild(c);setTimeout(function(){c.remove()},2600)}
-
-/* ---------- TURMAS AVANÇADAS (consulta de turmas em andamento por curso, turno e semestre) ---------- */
-var TU={base:null,f:{q:"",curso:"",turno:"",sem:"",campus:""},exp:false,gestor:false,carregando:false};
-var TU_TURNOS=["Matutino","Noturno"];
-function tuToast(t){var e=document.createElement("div");e.style.cssText="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9500;background:#0d0d0d;color:#f5e6b8;border:1px solid #d4af37;border-radius:12px;padding:10px 16px;font:700 13px system-ui;box-shadow:0 10px 30px -10px rgba(0,0,0,.5)";e.textContent=t;document.body.appendChild(e);setTimeout(function(){e.remove()},2400)}
-function tuNorm(s){return String(s==null?"":s).normalize("NFD").replace(/[̀-ͯ]/g,"").toUpperCase().replace(/[^A-Z0-9]+/g," ").trim()}
-function tuCampusCurto(c){c=String(c||"");var p=c.split(" - ");return (p.length>1?p[p.length-1]:c).trim()||"—"}
-function tuSem(etapa,termo){var n=parseInt(etapa,10);if(n>0)return n;var m=String(termo||"").match(/(\d+)/);return m?+m[1]:null}
-function tuParse(aoa){
-  var hi=-1,H=null;for(var i=0;i<Math.min(aoa.length,15);i++){var r=(aoa[i]||[]).map(tuNorm);if(r.indexOf("CURSO")>=0&&r.some(function(x){return /^TURNO$/.test(x)})){hi=i;H=r;break}}
-  if(hi<0)throw new Error("Não encontrei o cabeçalho (Curso, Turno, Etapa Atual…). Confira se é a planilha de alunos por turma.");
-  var col=function(re){for(var j=0;j<H.length;j++)if(re.test(H[j]))return j;return -1};
-  var C={curso:col(/^CURSO$/),cod:col(/^COD CURSO$|^CODIGO DO CURSO$|^COD DO CURSO$/),grade:col(/^GRADE( CURSO| CURRICULAR)?$/),turno:col(/^TURNO$/),turma:col(/^TURMA$|^COD(IGO)? (DA )?TURMA$/),sit:col(/^SITUACAO TURMA$|^SITUACAO DA TURMA$/),etapa:col(/^ETAPA ATUAL$/),termo:col(/^TERMO$/),alunos:col(/^ALUNOS$|^QTD(E)? ALUNOS$|^QUANTIDADE DE ALUNOS$/),campus:col(/^CAMPUS$/)};
-  var falta=[["curso","Curso"],["turno","Turno"],["sit","Situação Turma"],["alunos","Alunos"]].filter(function(k){return C[k[0]]<0}).map(function(k){return k[1]});
-  if(C.etapa<0&&C.termo<0)falta.push("Etapa Atual ou Termo");
-  if(falta.length)throw new Error("Colunas não encontradas: "+falta.join(", ")+".");
-  var g=function(r,k){return C[k]<0?"":r[C[k]]},lidas=0,ok=[],exc={sit:0,zero:0,sem:0};
-  for(var k=hi+1;k<aoa.length;k++){var r=aoa[k]||[];if(!String(g(r,"curso")||"").trim())continue;lidas++;
-    var sit=String(g(r,"sit")||"").trim(),al=parseInt(String(g(r,"alunos")).replace(/\D/g,""),10)||0,sem=tuSem(g(r,"etapa"),g(r,"termo"));
-    if(!/^cursando$/i.test(sit)){exc.sit++;continue}if(al<=0){exc.zero++;continue}if(!sem){exc.sem++;continue}
-    var tn=tuNorm(g(r,"turno"));
-    ok.push({curso:String(g(r,"curso")).trim(),cod:String(g(r,"cod")==null?"":g(r,"cod")).trim(),turno:tn==="MATUTINO"?"Matutino":tn==="NOTURNO"?"Noturno":String(g(r,"turno")).trim(),sem:sem,termo:String(g(r,"termo")||"").trim(),sit:sit,alunos:al,campus:String(g(r,"campus")||"").trim(),turma:String(g(r,"turma")==null?"":g(r,"turma")).trim(),grade:String(g(r,"grade")==null?"":g(r,"grade")).trim()})}
-  return {lidas:lidas,linhas:ok,exc:exc}}
-function tuCursos(L,f){
-  var M={};L.forEach(function(t){var c=M[t.curso]=M[t.curso]||{nome:t.curso,cod:{},max:0,T:{}};c.cod[t.cod]=1;if(t.sem>c.max)c.max=t.sem;
-    if(f.campus&&tuCampusCurto(t.campus)!==f.campus)return;var tt=c.T[t.turno]=c.T[t.turno]||{};(tt[t.sem]=tt[t.sem]||[]).push(t)});
-  return Object.keys(M).map(function(k){return M[k]}).sort(function(a,b){return tuNomeCurso(a.nome).n.localeCompare(tuNomeCurso(b.nome).n,"pt-BR")||a.nome.localeCompare(b.nome,"pt-BR")})}
-function tuTem(c,turno,sem){return !!(c.T[turno]&&c.T[turno][sem]&&c.T[turno][sem].length)}
-function tuFiltra(cs,f){var q=tuNorm(f.q),tns=f.turno?[f.turno]:TU_TURNOS,s=f.sem?+f.sem:null;
-  return cs.filter(function(c){if(f.curso&&c.nome!==f.curso)return false;if(q&&tuNorm(c.nome).indexOf(q)<0)return false;
-    if(s)return tns.some(function(t){return tuTem(c,t,s)});
-    if(f.turno||f.campus)return tns.some(function(t){return c.T[t]&&Object.keys(c.T[t]).length});return true})}
-function tuData(d){try{var x=new Date(d);return ("0"+x.getDate()).slice(-2)+"/"+("0"+(x.getMonth()+1)).slice(-2)+"/"+x.getFullYear()+" às "+("0"+x.getHours()).slice(-2)+":"+("0"+x.getMinutes()).slice(-2)}catch(e){return "—"}}
-function tuNomeCurso(n){var m=String(n).match(/^(.*?)\s+-\s+(Bacharelado|Licenciatura|Tecnólogo)$/i);if(m)return {n:m[1],t:m[2]};var c=String(n).match(/^CST em\s+(.*)$/i);if(c)return {n:c[1],t:"CST"};return {n:n,t:""}}
-async function tuCarregar(){
-  if(DEMO){try{TU.base=JSON.parse(localStorage.getItem("pace_turmas_demo")||"null")}catch(e){TU.base=null}return}
-  var r=await sb.rpc("pace_turmas_atual");if(r.error)throw r.error;TU.base=r.data||null}
-function tuCss(){if(document.getElementById("css-turmas"))return;var s=document.createElement("style");s.id="css-turmas";s.textContent=[
-'.tu-veu{position:fixed;inset:0;z-index:9000;background:#fff;overflow:auto;font-family:var(--body,"Plus Jakarta Sans",system-ui,sans-serif);color:#1a1a1a;animation:tuIn .25s ease}',
-'@keyframes tuIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}',
-'.tu-cab{position:sticky;top:0;z-index:3;background:radial-gradient(120% 140% at 0% 0%,#2a2210 0%,#0d0d0d 45%,#050505 100%);color:#fff;padding:14px 20px 12px;box-shadow:0 8px 22px -10px rgba(0,0,0,.7);border-bottom:2px solid #d4af37}.tu-cab:after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:2px;background:linear-gradient(90deg,transparent,#fff1b8,#d4af37,#fff1b8,transparent);opacity:.9}',
-'.tu-cl{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}.tu-tit{display:flex;align-items:center;gap:10px;margin-right:auto}.tu-tit h1{margin:0;color:#fff!important;font:900 22px var(--display,Montserrat,system-ui);letter-spacing:.02em}.tu-tit h1 b{background:linear-gradient(180deg,#fff1b8,#f4c552 45%,#b8862b);-webkit-background-clip:text;background-clip:text;color:transparent}.tu-tit small{display:block;font-size:12px;color:#cdbf94;font-weight:600;letter-spacing:.02em}',
-'.tu-bts{display:flex;flex-wrap:wrap;gap:8px}.tu-bt{font:800 12px var(--display,Montserrat,system-ui);letter-spacing:.04em;border:1px solid rgba(212,175,55,.65);background:linear-gradient(180deg,rgba(212,175,55,.14),rgba(212,175,55,.03));color:#f5e6b8;border-radius:11px;padding:9px 13px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.25);transition:transform .12s,box-shadow .12s}.tu-bt:hover{transform:translateY(-1px);box-shadow:0 5px 0 rgba(0,0,0,.25),0 0 14px rgba(244,197,82,.45)}.tu-bt:active{transform:translateY(2px);box-shadow:0 1px 0 rgba(0,0,0,.25)}.tu-bt.ouro{background:linear-gradient(180deg,#ffe08a,#f4c552 55%,#c9932b);color:#3a2306;border-color:#ffe9a8}.tu-bt.x{border-color:rgba(255,255,255,.25);color:#e8e2d0}',
-'.tu-fil{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}.tu-q{flex:1 1 220px;max-width:340px;border:1px solid rgba(255,255,255,.35);background:rgba(255,255,255,.95);color:#24104a;border-radius:11px;padding:9px 12px;font:600 14px inherit}',
-'.tu-seg{display:flex;flex-wrap:wrap;gap:4px;background:rgba(255,255,255,.05);border:1px solid rgba(212,175,55,.3);border-radius:12px;padding:3px}.tu-seg button{font:800 11.5px var(--display,Montserrat,system-ui);border:0;background:none;color:#d9cfae;border-radius:9px;padding:7px 10px;cursor:pointer}.tu-seg button.on{background:linear-gradient(180deg,#ffe08a,#f4c552);color:#3a2306;box-shadow:0 2px 6px rgba(0,0,0,.25)}',
-'.tu-cur{display:flex;align-items:center;gap:0;background:#141414;border:1px solid rgba(212,175,55,.55);border-radius:11px;padding-left:10px;flex:0 1 360px;min-width:220px}.tu-cur.on{box-shadow:0 0 0 2px #f4c552}.tu-cur span{font:900 11px var(--display,Montserrat,system-ui);letter-spacing:.06em;color:#d4af37;white-space:nowrap}.tu-cur select{flex:1;min-width:0;border:0;background:none;color:#f5e6b8;padding:9px 10px;font:700 13.5px inherit;outline:none}.tu-cur option,.tu-sel option{color:#111;background:#fff}.tu-sel{border:1px solid rgba(212,175,55,.55);background:#141414;color:#f5e6b8;border-radius:11px;padding:8px 10px;font:700 12.5px inherit}',
-'.tu-info{margin:12px auto 0;max-width:1240px;padding:0 20px;display:flex;flex-wrap:wrap;gap:8px 18px;font-size:12.5px;color:#6b6250}.tu-info b{color:#111}.tu-aviso{background:#fff8e1;border:1px solid #f4d27a;color:#7a5200;border-radius:10px;padding:6px 10px}',
-'.tu-leg{display:flex;gap:12px;align-items:center}.tu-leg i{display:inline-block;width:13px;height:13px;border-radius:4px;vertical-align:-2px;margin-right:4px}',
-'.tu-grid{max-width:1100px;margin:14px auto 34px;padding:0 20px;display:grid;grid-template-columns:1fr;gap:12px}',
-'.tu-veu.exp .tu-grid,.tu-veu.exp .tu-info{max-width:none}.tu-info{max-width:1100px}.tu-veu.exp .tu-grid{grid-template-columns:repeat(auto-fill,minmax(450px,1fr));gap:9px;padding:0 14px}.tu-veu.exp .tu-ss{gap:4px;flex-wrap:nowrap}.tu-veu.exp .tu-tn{width:66px;flex-basis:66px}',
-'.tu-c{background:#fff;border:1px solid #eadcae;border-radius:18px;padding:16px 20px 12px;box-shadow:0 12px 26px -18px rgba(120,90,20,.45),inset 0 1px 0 #fff;position:relative}.tu-c:before{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:3px;background:linear-gradient(#f4c552,#c9932b)}',
-'.tu-ch{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;padding-left:4px}.tu-ch h3{margin:0;font:900 21px var(--display,Montserrat,system-ui);color:#111;text-transform:uppercase;letter-spacing:.01em}.tu-ch em{font-style:normal;font-size:12px;font-weight:800;color:#7a5a12;background:linear-gradient(180deg,#fff6d6,#f7e4a6);border:1px solid #e6c766;border-radius:6px;padding:1px 6px}.tu-ch small{margin-left:auto;font-size:12.5px;color:#9a8a5c;font-weight:700;white-space:nowrap}',
-'.tu-l{display:flex;align-items:center;gap:14px;padding:8px 0 8px 4px}.tu-l+.tu-l{border-top:1px dashed #f0e6c8}.tu-tn{width:112px;flex:0 0 112px;font:900 13.5px var(--display,Montserrat,system-ui);letter-spacing:.06em;color:#1a1a1a}.tu-tn small{display:block;font:700 11.5px inherit;letter-spacing:0;color:#9a8a5c}',
-'.tu-ss{display:flex;flex-wrap:wrap;gap:9px}',
-'.tu-s{position:relative;transition:transform .14s,box-shadow .14s,filter .14s,background .15s;width:52px;height:52px;border-radius:13px;border:1.5px solid transparent;display:flex;align-items:center;justify-content:center;font:900 21px var(--display,Montserrat,system-ui);cursor:default;transition:background .15s,box-shadow .15s,border-color .15s}',
-'.tu-s i{position:absolute;right:5px;top:3px;font-style:normal;font-size:10px;font-weight:900}',
-'.tu-s.ok{cursor:pointer;color:#fff;border:0;background:linear-gradient(180deg,#4ade80,#16a34a 60%,#15803d);box-shadow:0 3px 0 #11622f,0 0 14px rgba(34,197,94,.55),inset 0 1px 0 rgba(255,255,255,.45);text-shadow:0 1px 1px rgba(0,0,0,.25)}',
-'.tu-s.ok:hover{transform:translateY(-2px);filter:brightness(1.08);box-shadow:0 5px 0 #11622f,0 0 22px rgba(34,197,94,.85),inset 0 1px 0 rgba(255,255,255,.5)}.tu-s.ok:active{transform:translateY(2px);box-shadow:0 1px 0 #11622f}',
-'.tu-s.no{color:rgba(190,18,60,.55);background:rgba(244,63,94,.06);border-color:rgba(225,29,72,.16)}.tu-s.no:hover{background:rgba(244,63,94,.1)}',
-'.tu-s.sel{outline:3px solid #d4af37;outline-offset:3px}.tu-s.fora{opacity:.35}',
-'.tu-veu.exp .tu-s{width:31px;height:31px;font-size:14px;border-radius:8px;border-width:1px}.tu-veu.exp .tu-s i{font-size:8px;right:2px;top:1px}.tu-veu.exp .tu-c{padding:8px 11px 6px;border-radius:14px}.tu-veu.exp .tu-ch{margin-bottom:4px}.tu-veu.exp .tu-ch h3{font-size:14px}.tu-veu.exp .tu-ch em{font-size:10px}.tu-veu.exp .tu-ch small{font-size:11px}.tu-veu.exp .tu-l{gap:8px;padding:3px 0 3px 4px}.tu-veu.exp .tu-tn{font-size:11px}.tu-veu.exp .tu-tn small{font-size:10px}',
-'.tu-vz{grid-column:1/-1;text-align:center;padding:40px;color:#6b6250;font-weight:700;background:#fff;border-radius:16px;border:1px dashed #e0cf98}',
-'.tu-pop{position:fixed;inset:0;z-index:9100;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px;animation:tuIn .2s}',
-'.tu-pc{background:#fff;border-radius:18px;max-width:560px;width:100%;max-height:86vh;overflow:auto;box-shadow:0 30px 60px -20px rgba(0,0,0,.5);border:2px solid #d4af37}',
-'.tu-ph{background:radial-gradient(120% 140% at 0% 0%,#2a2210,#0d0d0d 55%,#050505);color:#fff;padding:14px 16px;border-radius:16px 16px 0 0;display:flex;gap:12px;align-items:center}.tu-ph b{font:900 30px var(--display,Montserrat,system-ui);color:#f4c552;line-height:1}.tu-ph h3{margin:0;color:#fff!important;font:800 15px var(--display,Montserrat,system-ui)}.tu-ph small{display:block;color:#cdbf94;font-size:12px}.tu-ph button{margin-left:auto;background:none;border:0;color:#fff;font-size:20px;cursor:pointer}',
-'.tu-pb{padding:12px 16px 16px}.tu-tm{border:1px solid #eadcae;border-radius:12px;padding:10px 12px;margin-bottom:8px;display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13px}.tu-tm span{color:#8a7a52;font-weight:700}.tu-tm b{color:#111}.tu-tm .al{font:900 22px var(--display,Montserrat,system-ui);color:#15803d}',
-'.tu-nota{font-size:12px;color:#7a5200;background:#fff8e1;border-radius:10px;padding:8px 10px;margin-top:4px}',
-'.tu-tab{width:100%;border-collapse:collapse;font-size:12.5px}.tu-tab th,.tu-tab td{padding:6px 8px;border-bottom:1px solid #f3ead0;text-align:left}.tu-tab th{color:#8a7a52;font-size:11px;text-transform:uppercase}',
-'.tu-k{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:10px}.tu-k div{background:#fbf6e6;border-radius:12px;padding:8px 10px}.tu-k span{display:block;font-size:11px;color:#8a7a52;font-weight:700}.tu-k b{font:900 22px var(--display,Montserrat,system-ui);color:#111}',
-'.tu-acts{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.tu-acts .tu-bt{color:#111;border-color:#e0cf98;background:#fff}.tu-acts .tu-bt.ouro{color:#3a2306;background:linear-gradient(180deg,#ffe08a,#f4c552 55%,#c9932b);border-color:#e0b04a}',
-'.tu-open{font:800 12px var(--display,Montserrat,system-ui)!important}',
-'.fm-tu{margin-left:8px;border:1px solid rgba(244,197,82,.8);background:linear-gradient(180deg,#ffe08a,#f4c552);color:#3a2306;font:800 12px var(--display,Montserrat,system-ui);border-radius:11px;padding:8px 11px;cursor:pointer;box-shadow:0 3px 0 rgba(0,0,0,.2)}',
-'.tu-capt .tu-cab .tu-bts,.tu-capt .tu-fil{display:none!important}',
-'@media (max-width:640px){.tu-grid{grid-template-columns:1fr;padding:0 10px}.tu-cab{padding:12px}.tu-s{width:40px;height:40px;font-size:17px}.tu-tn{width:72px;flex-basis:72px}.tu-ch h3{font-size:17px}}'
-].join("");document.head.appendChild(s)}
-function tuRender(){
-  var v=document.querySelector(".tu-veu");if(!v)return;v.classList.toggle("exp",TU.exp);
-  var B=TU.base,L=B&&B.linhas||[],f=TU.f,cs=tuCursos(L,f),vis=tuFiltra(cs,f),s=f.sem?+f.sem:null;
-  var campi=Array.from(new Set(L.map(function(t){return tuCampusCurto(t.campus)}))).sort(),maxS=L.reduce(function(a,t){return Math.max(a,t.sem)},0);
-  var bts='<button type="button" class="tu-bt" id="tu-exp">'+(TU.exp?"⤡ RECOLHER PAINEL":"⤢ EXPANDIR PAINEL")+'</button><button type="button" class="tu-bt" id="tu-cap">📸 CAPTURAR PAINEL</button>'+
-    (TU.gestor?'<button type="button" class="tu-bt ouro" id="tu-imp">📥 IMPORTAR BASE</button><button type="button" class="tu-bt" id="tu-hist">🕘 HISTÓRICO</button>':'')+'<button type="button" class="tu-bt x" id="tu-x" aria-label="Fechar">✕ FECHAR</button>';
-  var fil='<div class="tu-fil"><label class="tu-cur'+(f.curso?' on':'')+'"><span>📚 CURSO</span><select id="tu-curso"><option value="">Todos os cursos</option>'+cs.map(function(c){var nm=tuNomeCurso(c.nome);return '<option value="'+esc(c.nome)+'"'+(f.curso===c.nome?' selected':'')+'>'+esc(nm.n+(nm.t?' · '+nm.t:''))+'</option>'}).join("")+'</select></label>'+
-    '<div class="tu-seg" data-tug="turno">'+[["","TODOS"],["Matutino","MATUTINO"],["Noturno","NOTURNO"]].map(function(z){return '<button type="button" data-tuv="'+z[0]+'" class="'+(f.turno===z[0]?"on":"")+'">'+z[1]+'</button>'}).join("")+'</div>'+
-    '<div class="tu-seg" data-tug="sem"><button type="button" data-tuv="" class="'+(!f.sem?"on":"")+'">TODOS</button>'+Array.from({length:maxS},function(_,i){return '<button type="button" data-tuv="'+(i+1)+'" class="'+(String(f.sem)===String(i+1)?"on":"")+'">'+(i+1)+'º</button>'}).join("")+'</div>'+
-    (campi.length>1?'<select class="tu-sel" id="tu-campus"><option value="">Todos os campi</option>'+campi.map(function(c){return '<option'+(f.campus===c?" selected":"")+'>'+esc(c)+'</option>'}).join("")+'</select>':'')+
-    ((f.q||f.curso||f.turno||f.sem||f.campus)?'<button type="button" class="tu-bt x" id="tu-limpa">LIMPAR</button>':'')+'</div>';
-  var head='<header class="tu-cab"><div class="tu-cl"><div class="tu-tit"><span style="font-size:26px">🎓</span><div><h1>TURMAS <b>AVANÇADAS</b></h1><small>Semestres com turma em andamento · por curso e turno</small></div></div><div class="tu-bts">'+bts+'</div></div>'+(L.length?fil:'')+'</header>';
-  var info=B?'<div class="tu-info"><span>📅 Atualizada em <b>'+tuData(B.criado_em)+'</b>'+(B.criado_por?' por <b>'+esc(B.criado_por)+'</b>':'')+'</span><span>📄 '+esc(B.arquivo||"")+'</span><span><b>'+L.length+'</b> turmas · <b>'+cs.length+'</b> cursos</span>'+
-    '<span class="tu-leg"><span><i style="background:linear-gradient(180deg,#4ade80,#16a34a)"></i>com turma</span><span><i style="background:rgba(244,63,94,.07);border:1px solid rgba(225,29,72,.2)"></i>sem turma na base</span></span>'+
-    '<span class="tu-aviso">A duração curricular oficial não consta na base: cada curso vai até o maior semestre encontrado nele.</span>'+
-    '<span><b>'+vis.length+'</b> curso'+(vis.length===1?'':'s')+' na tela'+(s?' · com turma no <b>'+s+'º</b>'+(f.turno?' <b>'+f.turno.toLowerCase()+'</b>':'')+' semestre':'')+'</span></div>':'';
-  var grid;
-  if(!B)grid='<div class="tu-grid"><div class="tu-vz">Nenhuma base de turmas importada ainda.'+(TU.gestor?' Clique em <b>📥 IMPORTAR BASE</b> e envie a planilha “alunos por turma”.':' Peça ao gestor para importar a base.')+'</div></div>';
-  else if(!vis.length)grid='<div class="tu-grid"><div class="tu-vz">Nenhum curso com esse filtro.</div></div>';
-  else grid='<div class="tu-grid" id="tu-share">'+vis.map(function(c){var nm=tuNomeCurso(c.nome),tns=f.turno?[f.turno]:TU_TURNOS;
-      return '<section class="tu-c"><div class="tu-ch"><h3>'+esc(nm.n)+'</h3>'+(nm.t?'<em>'+esc(nm.t)+'</em>':'')+'<small>'+c.max+' semestre'+(c.max>1?'s':'')+'</small></div>'+
-        tns.map(function(t){var al=0,nT=0;Object.keys(c.T[t]||{}).forEach(function(k){c.T[t][k].forEach(function(x){al+=x.alunos;nT++})});
-          return '<div class="tu-l"><div class="tu-tn">'+t.toUpperCase()+'<small>'+(nT?nT+' turma'+(nT>1?'s':''):'sem turma')+'</small></div><div class="tu-ss">'+
-            Array.from({length:c.max},function(_,i){var n=i+1,ok=tuTem(c,t,n);
-              return '<button type="button" class="tu-s '+(ok?'ok':'no')+(s===n?' sel':(s&&!ok?' fora':''))+'"'+(ok?' data-tuc="'+esc(c.nome)+'" data-tut="'+t+'" data-tus="'+n+'" title="'+n+'º semestre · '+t+' · clique para ver a turma"':' title="'+n+'º semestre · '+t+' · sem turma localizada na base" aria-disabled="true"')+'>'+n+'<i>'+(ok?'✓':'✕')+'</i></button>'}).join("")+'</div></div>'}).join("")+'</section>'}).join("")+'</div>';
-  v.innerHTML=head+info+grid;
-  var by=function(id){return v.querySelector("#"+id)};
-  by("tu-x").onclick=tuFechar;by("tu-exp").onclick=function(){TU.exp=!TU.exp;tuRender()};by("tu-cap").onclick=tuCapturar;
-  if(by("tu-imp"))by("tu-imp").onclick=tuImportar;if(by("tu-hist"))by("tu-hist").onclick=tuHistorico;
-  var q=by("tu-q");if(q){q.oninput=function(){clearTimeout(TU.tq);TU.tq=setTimeout(function(){TU.f.q=q.value;var pos=q.selectionStart;tuRender();var q2=v.querySelector("#tu-q");if(q2){q2.focus();try{q2.setSelectionRange(pos,pos)}catch(e){}}},180)}}
-  v.querySelectorAll("[data-tug]").forEach(function(g){g.querySelectorAll("[data-tuv]").forEach(function(b){b.onclick=function(){TU.f[g.getAttribute("data-tug")]=b.getAttribute("data-tuv");tuRender()}})});
-  if(by("tu-curso"))by("tu-curso").onchange=function(){TU.f.curso=this.value;tuRender()};
-  if(by("tu-campus"))by("tu-campus").onchange=function(){TU.f.campus=this.value;tuRender()};
-  if(by("tu-limpa"))by("tu-limpa").onclick=function(){TU.f={q:"",curso:"",turno:"",sem:"",campus:""};tuRender()};
-  v.querySelectorAll("[data-tuc]").forEach(function(b){b.onclick=function(){tuDetalhe(b.getAttribute("data-tuc"),b.getAttribute("data-tut"),+b.getAttribute("data-tus"))}})}
-function tuPop(html){var p=document.createElement("div");p.className="tu-pop";p.innerHTML='<div class="tu-pc" role="dialog" aria-modal="true">'+html+'</div>';document.body.appendChild(p);
-  var fx=function(){p.remove();document.removeEventListener("keydown",kd)},kd=function(e){if(e.key==="Escape")fx()};document.addEventListener("keydown",kd);
-  p.addEventListener("click",function(e){if(e.target===p)fx()});p.querySelectorAll("[data-tufx]").forEach(function(b){b.onclick=fx});return {el:p,fechar:fx}}
-function tuDetalhe(curso,turno,sem){
-  var L=(TU.base&&TU.base.linhas||[]).filter(function(t){return t.curso===curso&&t.turno===turno&&t.sem===sem&&(!TU.f.campus||tuCampusCurto(t.campus)===TU.f.campus)});if(!L.length)return;
-  var tot=L.reduce(function(a,t){return a+t.alunos},0),nm=tuNomeCurso(curso);
-  tuPop('<div class="tu-ph"><b>'+sem+'º</b><div><h3>'+esc(nm.n)+(nm.t?' · '+esc(nm.t):'')+'</h3><small>'+turno+' · '+L.length+' turma'+(L.length>1?'s':'')+' · '+tot+' aluno'+(tot>1?'s':'')+'</small></div><button type="button" data-tufx aria-label="Fechar">✕</button></div><div class="tu-pb">'+
-    L.map(function(t){return '<div class="tu-tm"><span>Alunos</span><b class="al">'+t.alunos+'</b><span>Código da turma</span><b>'+esc(t.turma||"—")+'</b><span>Campus</span><b>'+esc(t.campus||"—")+'</b><span>Grade curricular</span><b>'+esc(t.grade||"—")+'</b><span>Situação da turma</span><b>'+esc(t.sit)+'</b>'+(t.termo?'<span>Termo</span><b>'+esc(t.termo)+'</b>':'')+'</div>'}).join("")+
-    '<div class="tu-nota">⚠️ Turma existente <b>não significa vaga disponível</b> para transferência. Confirme a vaga antes de ofertar.</div></div>')}
-function tuImportar(){
-  if(!TU.gestor)return;var i=document.createElement("input");i.type="file";i.accept=".xls,.xlsx,.slk,.csv";
-  i.onchange=function(){var file=i.files[0];if(!file)return;var fr=new FileReader();
-    fr.onload=function(e){try{var wb=XLSX.read(new Uint8Array(e.target.result),{type:"array"}),ws=wb.Sheets[wb.SheetNames[0]],aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:""}),P=tuParse(aoa);
-        if(!P.linhas.length)throw new Error("Nenhuma turma Cursando com alunos encontrada nesta planilha.");tuPrevia(file.name,P)}
-      catch(err){tuPop('<div class="tu-ph"><h3>Não consegui ler a planilha</h3><button type="button" data-tufx>✕</button></div><div class="tu-pb">'+esc(err.message||String(err))+'</div>')}};
-    fr.readAsArrayBuffer(file)};i.click()}
-function tuPrevia(nome,P){
-  var cs=tuCursos(P.linhas,{}),campi={},tn={};P.linhas.forEach(function(t){var c=tuCampusCurto(t.campus);campi[c]=(campi[c]||0)+1;tn[t.turno]=(tn[t.turno]||0)+1});
-  var ant=TU.base?(TU.base.linhas||[]).length:null,exc=P.exc.sit+P.exc.zero+P.exc.sem;
-  var pp=tuPop('<div class="tu-ph"><div><h3>Prévia da importação</h3><small>'+esc(nome)+'</small></div><button type="button" data-tufx>✕</button></div><div class="tu-pb">'+
-    '<div class="tu-k"><div><span>Linhas lidas</span><b>'+P.lidas+'</b></div><div><span>Turmas válidas</span><b style="color:#15803d">'+P.linhas.length+'</b></div><div><span>Cursos</span><b>'+cs.length+'</b></div><div><span>Fora (não cursando / 0 alunos)</span><b style="color:#c2415b">'+exc+'</b></div></div>'+
-    '<p style="font-size:12.5px;color:#6b6250;margin:0 0 8px">Campi: '+Object.keys(campi).map(function(k){return '<b>'+esc(k)+'</b> ('+campi[k]+')'}).join(" · ")+' · Turnos: '+Object.keys(tn).map(function(k){return '<b>'+esc(k)+'</b> ('+tn[k]+')'}).join(" · ")+(ant!=null?' · Base atual: <b>'+ant+'</b> turmas':'')+'</p>'+
-    '<div style="max-height:34vh;overflow:auto;border:1px solid #eadffc;border-radius:12px"><table class="tu-tab"><thead><tr><th>Curso</th><th>Matutino</th><th>Noturno</th></tr></thead><tbody>'+
-    cs.map(function(c){var sm=function(t){return Object.keys(c.T[t]||{}).map(Number).sort(function(a,b){return a-b}).map(function(n){return n+"º"}).join(", ")||"—"};return '<tr><td><b>'+esc(c.nome)+'</b></td><td>'+sm("Matutino")+'</td><td>'+sm("Noturno")+'</td></tr>'}).join("")+'</tbody></table></div>'+
-    '<p class="tu-nota" style="margin-top:10px">Ao confirmar, esta planilha passa a ser a base atual. A base anterior fica guardada no Histórico.</p>'+
-    '<div class="tu-acts"><button type="button" class="tu-bt" data-tufx>Cancelar</button><button type="button" class="tu-bt ouro" id="tu-ok">✓ CONFIRMAR IMPORTAÇÃO</button></div></div>');
-  pp.el.querySelector("#tu-ok").onclick=async function(){var b=this;b.disabled=true;b.textContent="GRAVANDO…";
-    try{if(DEMO){var h=[];try{h=JSON.parse(localStorage.getItem("pace_turmas_demo_hist")||"[]")}catch(e){}var nb={id:Date.now(),criado_em:new Date().toISOString(),criado_por:"Demo",arquivo:nome,total_lido:P.lidas,total_turmas:P.linhas.length,linhas:P.linhas};
-        h.forEach(function(x){x.ativo=false});h.unshift(Object.assign({ativo:true},nb));localStorage.setItem("pace_turmas_demo_hist",JSON.stringify(h.map(function(x){return x})));localStorage.setItem("pace_turmas_demo",JSON.stringify(nb))}
-      else{var r=await sb.rpc("pace_turmas_importar",{p_arquivo:nome,p_total_lido:P.lidas,p_linhas:P.linhas});if(r.error)throw r.error}
-      pp.fechar();await tuCarregar();tuRender();tuToast("✓ Base de turmas atualizada.")}
-    catch(e){b.disabled=false;b.textContent="✓ CONFIRMAR IMPORTAÇÃO";tuToast("Erro: "+errMsg(e))}}}
-async function tuHistorico(){
-  if(!TU.gestor)return;var L;
-  try{if(DEMO){L=JSON.parse(localStorage.getItem("pace_turmas_demo_hist")||"[]")}else{var r=await sb.rpc("pace_turmas_historico");if(r.error)throw r.error;L=r.data||[]}}
-  catch(e){return tuToast("Erro: "+errMsg(e))}
-  var pp=tuPop('<div class="tu-ph"><div><h3>🕘 Histórico de bases</h3><small>'+L.length+' importação'+(L.length===1?'':'ões')+'</small></div><button type="button" data-tufx>✕</button></div><div class="tu-pb">'+
-    (L.length?'<table class="tu-tab"><thead><tr><th>Data</th><th>Por</th><th>Arquivo</th><th>Turmas</th><th></th></tr></thead><tbody>'+L.map(function(h){return '<tr><td>'+tuData(h.criado_em)+'</td><td>'+esc(h.criado_por||"—")+'</td><td>'+esc(h.arquivo||"—")+'</td><td><b>'+(h.total_turmas||0)+'</b></td><td>'+(h.ativo?'<b style="color:#15803d">ATUAL</b>':'<button type="button" class="tu-bt" style="color:#111;background:#fff;border-color:#e0cf98;padding:5px 9px" data-tures="'+h.id+'">Restaurar</button>')+'</td></tr>'}).join("")+'</tbody></table>':'<div class="tu-vz">Nenhuma importação ainda.</div>')+'</div>');
-  pp.el.querySelectorAll("[data-tures]").forEach(function(b){b.onclick=async function(){if(!confirm("Voltar para esta base? A atual continua no histórico."))return;var id=+b.getAttribute("data-tures");
-    try{if(DEMO){var h=JSON.parse(localStorage.getItem("pace_turmas_demo_hist")||"[]");h.forEach(function(x){x.ativo=x.id===id});localStorage.setItem("pace_turmas_demo_hist",JSON.stringify(h));localStorage.setItem("pace_turmas_demo",JSON.stringify(h.filter(function(x){return x.ativo})[0]))}
-      else{var r=await sb.rpc("pace_turmas_restaurar",{p_id:id});if(r.error)throw r.error}
-      pp.fechar();await tuCarregar();tuRender();tuToast("✓ Base restaurada.")}catch(e){tuToast("Erro: "+errMsg(e))}}})}
-function tuCapturar(){var v=document.querySelector(".tu-veu"),el=v&&v.querySelector("#tu-share");if(!el)return tuToast("Nada para capturar.");tuToast("Gerando imagem…");
-  var go=function(){v.classList.add("tu-capt");var w=Math.max(1400,v.clientWidth);
-    var box=document.createElement("div");box.style.cssText="position:fixed;left:-99999px;top:0;width:"+w+"px;background:#fff;padding:0 0 10px";box.className="tu-veu"+(TU.exp?" exp":"")+" tu-capt";box.style.position="absolute";box.style.inset="auto";box.style.animation="none";
-    box.innerHTML=v.querySelector(".tu-cab").outerHTML+(v.querySelector(".tu-info")?v.querySelector(".tu-info").outerHTML:"")+el.outerHTML;document.body.appendChild(box);
-    html2canvas(box,{backgroundColor:"#ffffff",scale:2,useCORS:true,windowWidth:w}).then(function(cv){box.remove();v.classList.remove("tu-capt");var a=document.createElement("a");a.download="Turmas_avancadas.png";a.href=cv.toDataURL("image/png");a.click();tuToast("✓ Imagem salva.")})
-      .catch(function(e){box.remove();v.classList.remove("tu-capt");tuToast("Não consegui gerar a imagem: "+e.message)})};
-  if(window.html2canvas)go();else{var s=document.createElement("script");s.src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js";s.onload=go;s.onerror=function(){tuToast("Sem conexão para gerar a imagem.")};document.head.appendChild(s)}}
-function tuFechar(){var v=document.querySelector(".tu-veu");if(v)v.remove();document.documentElement.style.overflow=""}
-async function abrirTurmas(gestor){
-  tuCss();TU.gestor=!!gestor;if(document.querySelector(".tu-veu"))return;var v=document.createElement("div");v.className="tu-veu";v.innerHTML='<div class="tu-grid"><div class="tu-vz">Carregando turmas…</div></div>';document.body.appendChild(v);document.documentElement.style.overflow="hidden";
-  try{await tuCarregar();tuRender()}catch(e){v.innerHTML='<header class="tu-cab"><div class="tu-cl"><div class="tu-tit"><h1>TURMAS <b>AVANÇADAS</b></h1></div><div class="tu-bts"><button type="button" class="tu-bt x" id="tu-x">✕ FECHAR</button></div></div></header><div class="tu-grid"><div class="tu-vz">'+(/pace_turmas/.test(errMsg(e))?'A tabela de turmas ainda não foi criada no banco: rode o SQL das Turmas Avançadas no Supabase.':'Não consegui carregar: '+esc(errMsg(e)))+'</div></div>';v.querySelector("#tu-x").onclick=tuFechar}}
-window.PACE_TURMAS={abrir:abrirTurmas,parse:tuParse,estado:TU};
-/* botões de acesso: aba no painel (gestor e colaboradores) e atalho no formulário (consultores, só consulta) */
-(function(){var t=null,poe=function(){t=null;
-    var nav=document.querySelector(".ptabs");if(nav&&!nav.querySelector("[data-turmas]")){var b=document.createElement("button");b.type="button";b.setAttribute("data-turmas","1");b.className="vt3 tu-open";b.textContent="🎓 Turmas Avançadas";b.onclick=function(e){e.preventDefault();e.stopPropagation();abrirTurmas(!ADM)};nav.appendChild(b)}
-    var fc=document.querySelector(".fm-cab");if(fc&&!fc.querySelector(".fm-tu")){var b2=document.createElement("button");b2.type="button";b2.className="fm-tu";b2.textContent="🎓 Turmas";b2.title="Turmas avançadas: semestres com turma por curso e turno";b2.onclick=function(){abrirTurmas(false)};fc.appendChild(b2)}};
-  new MutationObserver(function(){if(!t)t=setTimeout(poe,60)}).observe(document.documentElement,{childList:true,subtree:true});setTimeout(poe,300)})();
 
 /* ---------- início ---------- */
 (async function(){
