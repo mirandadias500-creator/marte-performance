@@ -4029,6 +4029,8 @@ function souBruno(){return !window.PACE_HOST||!PACE_HOST.bruno||PACE_HOST.bruno(
 var _r43=render;render=function(){if(!souBruno()){if(STATE.tab!=="ctl"&&STATE.tab!=="metas")STATE.tab="ctl";if(STATE.pm&&STATE.pm!=="mes")STATE.pm="mes"}
   var r=_r43.apply(this,arguments);if(!souBruno())document.querySelectorAll('.ptabs [data-tab="vel"],.ptabs [data-tab="pace"]').forEach(function(b){b.remove()});return r};
 
+/* ponte de leitura para a Central de Feedbacks (só funções de cálculo; nada é alterado) */
+window.PACE_FB={compute:function(){return compute.apply(null,arguments)},isBiz:function(d){return isBiz(d)},bizCount:function(a,b){return bizCount(a,b)},inR:function(d,R){return inR(d,R)},get CIC0(){return CIC0},get TODAY(){return TODAY},get STATE(){return STATE},get CFG(){return CFG}};
 render();
 };
 </script>
@@ -4317,6 +4319,418 @@ function formOk(d,res){
     '<button class="bt-btn" id="fm-nova" type="button">REGISTRAR OUTRA MATRÍCULA</button></div></main>';
   confete();document.getElementById("fm-nova").onclick=function(){formTela()}}
 function confete(){var c=document.createElement("div");c.className="fm-conf";for(var i=0;i<60;i++){var s=document.createElement("i");s.style.left=Math.random()*100+"%";s.style.animationDelay=(Math.random()*.6)+"s";s.style.background=["#f4c552","#fff3c4","#a78bfa","#ffffff"][i%4];c.appendChild(s)}document.body.appendChild(c);setTimeout(function(){c.remove()},2600)}
+
+/* ================= CENTRAL DE FEEDBACKS · acesso exclusivo da conta do Bruno (tela + banco com RLS) ================= */
+function PF() { return window.PACE_FB; }
+function fbPdt(s) { var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}):(\d{2}))?/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) : null; }
+function fbKey(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function fbD0(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()); }
+function fbAdd(d, n) { var x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function fbDm(d) { return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2); }
+var FB = { ok: null, cons: "", data: null, tab: "geral", X: {}, hunter: null, hunterErr: "", mapa: {}, draft: null, perc: [], comb: [], hist: [], at: null, carregando: false };
+var FB_MID = ["Mídia", "Distribuidor", "Revendedores"], FB_PKN = { grad: "Graduação", pos: "Pós-graduação", prof: "Profissionalizante" };
+var FB_PER = [["dia", "Dia"], ["semana", "Semana"], ["mes", "Mês"], ["ciclo", "Ciclo"]];
+function fbN(v, d) { return v == null || !isFinite(v) ? "—" : Number(v).toLocaleString("pt-BR", { minimumFractionDigits: d || 0, maximumFractionDigits: d || 0 }); }
+function fbE(v) { return v == null || !isFinite(v) ? "—" : Math.abs(v - Math.round(v)) < 0.05 ? fbN(Math.round(v)) : fbN(v, 1); }
+function fbP(v, d) { return v == null || !isFinite(v) ? "—" : (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: d == null ? 0 : d }) + "%"; }
+function fbS(v, d) { return v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fbN(Math.abs(v), d); }
+function fbSP(v) { return v == null || !isFinite(v) ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fbP(Math.abs(v)); }
+function fbDiv(a, b) { return b ? a / b : null; }
+function fbBand(p) { return p == null ? "n" : p >= 1 ? "g" : p >= 0.8 ? "y" : "r"; }
+function fbDt(d) { return ("0" + d.getDate()).slice(-2) + "/" + ("0" + (d.getMonth() + 1)).slice(-2) + "/" + d.getFullYear(); }
+function fbMax(a, b) { return a > b ? a : b; }
+function fbMin(a, b) { return a < b ? a : b; }
+/* ---------- acesso ---------- */
+async function fbDono() {
+  if (FB.ok != null) return FB.ok;
+  if (ADM || !SOU_BRUNO) return FB.ok = false;
+  if (DEMO) return FB.ok = true;
+  try { var r = await sb.rpc("pace_fb_e_dono"); FB.ok = !r.error && r.data === true; if (r.error && /pace_fb_e_dono|function|schema/i.test(r.error.message || "")) FB.semSql = true; } catch (e) { FB.ok = false; }
+  return FB.ok;
+}
+/* ---------- banco (RLS: só a conta do Bruno) ---------- */
+var FBDB = {
+  demo: function () { try { return JSON.parse(localStorage.getItem("pace_fb_demo") || "null") || { pace_fb_feedbacks: [], pace_fb_percepcoes: [], pace_fb_combinados: [], mapa: {} }; } catch (e) { return { pace_fb_feedbacks: [], pace_fb_percepcoes: [], pace_fb_combinados: [], mapa: {} }; } },
+  grava: function (d) { localStorage.setItem("pace_fb_demo", JSON.stringify(d)); },
+  lista: async function (t, cons) {
+    if (DEMO) return FBDB.demo()[t].filter(function (x) { return !cons || x.consultor === cons; }).sort(function (a, b) { return String(b.criado_em).localeCompare(String(a.criado_em)); });
+    var q = sb.from(t).select("*").order("criado_em", { ascending: false }).limit(500); if (cons) q = q.eq("consultor", cons);
+    var r = await q; if (r.error) throw r.error; return r.data || [];
+  },
+  insere: async function (t, o) {
+    if (DEMO) { var d = FBDB.demo(), x = Object.assign({ id: uuid(), criado_em: new Date().toISOString() }, o); d[t].push(x); FBDB.grava(d); return x; }
+    var r = await sb.from(t).insert(o).select().single(); if (r.error) throw r.error; return r.data;
+  },
+  altera: async function (t, id, p) {
+    if (DEMO) { var d = FBDB.demo(); d[t].forEach(function (x) { if (x.id === id) Object.assign(x, p); }); FBDB.grava(d); return; }
+    var r = await sb.from(t).update(p).eq("id", id); if (r.error) throw r.error;
+  },
+  apaga: async function (t, id) {
+    if (DEMO) { var d = FBDB.demo(); d[t] = d[t].filter(function (x) { return x.id !== id; }); FBDB.grava(d); return; }
+    var r = await sb.from(t).delete().eq("id", id); if (r.error) throw r.error;
+  },
+  mapa: async function () { if (DEMO) return FBDB.demo().mapa || {}; var r = await sb.from("pace_fb_config").select("mapa").eq("id", 1).maybeSingle(); if (r.error) throw r.error; return (r.data && r.data.mapa) || {}; },
+  salvaMapa: async function (m) { if (DEMO) { var d = FBDB.demo(); d.mapa = m; FBDB.grava(d); return; } var r = await sb.from("pace_fb_config").upsert({ id: 1, mapa: m, atualizado_em: new Date().toISOString() }); if (r.error) throw r.error; }
+};
+/* ---------- motor: usa o próprio cálculo oficial do PACE (compute) para cada período ---------- */
+function fbX(per, dk) {
+  var k = per + "|" + dk; if (FB.X[k]) return FB.X[k];
+  var S = PF().STATE, s = { period: S.period, date: S.date, f: S.f, tab: S.tab, pm: S.pm }, X;
+  try { S.period = per; S.date = dk; S.f = Object.assign({}, s.f, { cons: "", prod: "", mod: "", curso: "", canal: "", origem: "" }); S.tab = "ctl"; S.pm = "mes"; X = PF().compute(); }
+  finally { S.period = s.period; S.date = s.date; S.f = s.f; S.tab = s.tab; S.pm = s.pm; }
+  return FB.X[k] = X;
+}
+function fbPk(c) { var L = PF().CFG.consultores || {}; return (L.grad || []).indexOf(c) >= 0 ? "grad" : (L.pos || []).indexOf(c) >= 0 ? "pos" : (L.prof || []).indexOf(c) >= 0 ? "prof" : "grad"; }
+function fbPkKey(pk) { return pk === "pos" ? "pp" : pk === "prof" ? "pf" : "pg"; }
+function fbCons() { var L = PF().CFG.consultores || {}, a = []; ["grad", "pos", "prof"].forEach(function (k) { (L[k] || []).forEach(function (c) { if (!/^unidade$/i.test(c) && a.indexOf(c) < 0) a.push(c); }); }); return a.sort(function (x, y) { return x.localeCompare(y, "pt-BR"); }); }
+var FB_ADM = null;
+function fbAdm(c) { if (!FB_ADM) { FB_ADM = {}; (PF().STATE.rows || []).forEach(function (r) { var d = r.t ? fbPdt(r.t) : null; if (d) { d = fbD0(d); if (!FB_ADM[r.c] || d < FB_ADM[r.c]) FB_ADM[r.c] = d; } }); } return FB_ADM[c] || null; }
+function fbFim(per, Rg0, D) { if (per === "dia") return D; if (per === "semana") return fbAdd(Rg0, 4); if (per === "mes") return new Date(D.getFullYear(), D.getMonth() + 1, 0); return new Date(D.getFullYear(), D.getMonth() + 1, 0); }
+function fbLinha(rows, c) { return rows.filter(function (r) { return r.c === c; })[0] || { c: c, t: 0, h: 0, m: 0, mt: 0, mh: 0, mm: 0, prodT: 0 }; }
+function fbPer(c, per, D) {
+  var pk = fbPk(c), X = fbX(per, fbKey(D)), P = X[fbPkKey(pk)] || { rows: [] }, me = fbLinha(P.rows, c), adm = fbAdm(c);
+  var Rg0 = X.Rg[0], ini = adm && adm > Rg0 ? adm : Rg0, fim = fbFim(per, Rg0, D);
+  var dec = per === "dia" ? (PF().isBiz(D) ? 1 : 0) : PF().bizCount(ini, D), tot = per === "dia" ? (PF().isBiz(D) ? 1 : 0) : PF().bizCount(ini, fim), rest = per === "dia" ? 0 : PF().bizCount(fbAdd(D, 1), fim);
+  var meta = me.mt > 0 ? me.mt : null, esp = null, cheia = !!(me.mImp || me.mInd);
+  /* metas da Gestão de Metas valem para o período inteiro; meta diária da configuração já vem proporcional aos dias até hoje */
+  if (meta != null && !cheia && per !== "dia") { var dia = X.biz ? meta / X.biz : null; esp = dia != null ? dia * dec : null; meta = dia != null ? dia * tot : null; if (per === "ciclo") rest = PF().bizCount(fbAdd(D, 1), fbFim("mes", Rg0, D)); }
+  else if (meta != null) { if (per === "dia") esp = PF().isBiz(D) ? meta : null; else if (per === "ciclo") { var mm = fbPer(c, "mes", D); esp = mm.meta != null && mm.esp != null ? meta - mm.meta + mm.esp : null; rest = mm.rest; } else esp = tot ? meta * dec / tot : null; }
+  var real = me.t || 0, vel = dec ? real / dec : null, velEsp = esp != null && dec ? esp / dec : null, saldo = meta != null ? Math.max(0, meta - real) : null;
+  var velNec = saldo != null && rest ? saldo / rest : (saldo === 0 ? 0 : null);
+  var tm = P.rows.filter(function (r) { return !/^unidade$/i.test(r.c) && r.mt > 0; }).map(function (r) { var a = fbAdm(r.c), i2 = a && a > Rg0 ? a : Rg0, d2 = per === "dia" ? (PF().isBiz(D) ? 1 : 0) : PF().bizCount(i2, D); return { c: r.c, t: r.t, pt: r.pt, v: d2 ? r.t / d2 : null }; });
+  var rk = tm.slice().sort(function (a, b) { return (b.pt || 0) - (a.pt || 0) || b.t - a.t || a.c.localeCompare(b.c); }), pos = rk.map(function (r) { return r.c; }).indexOf(c) + 1;
+  var rv = tm.filter(function (r) { return r.v != null; }).sort(function (a, b) { return b.v - a.v; }), posV = rv.map(function (r) { return r.c; }).indexOf(c) + 1;
+  var ou = tm.filter(function (r) { return r.c !== c && r.v != null; }), mv = ou.length ? ou.reduce(function (s, r) { return s + r.v; }, 0) / ou.length : null;
+  return { per: per, pk: pk, ini: ini, fim: fim, real: real, meta: meta, esp: esp, ating: fbDiv(real, esp), atingMeta: fbDiv(real, meta), gap: esp != null ? real - esp : null, desvio: esp ? (real - esp) / esp : null,
+    dec: dec, tot: tot, rest: rest, vel: vel, velEsp: velEsp, saldo: saldo, velNec: velNec, pos: pos || null, n: rk.length, posV: posV || null, nV: rv.length, mediaTime: mv, difTime: vel != null && mv ? (vel - mv) / mv : null,
+    h: me.h || 0, m: me.m || 0, mh: me.mh || null, mm: me.mm || null, X: X };
+}
+/* ---------- mídias (Distribuidor + Mídia + Revendedores) ---------- */
+function fbMid(c, per, D) {
+  var X = fbX(per, fbKey(D)), pk = fbPk(c), pn = FB_PKN[pk], o = fbPer(c, per, D);
+  var R = X.R.filter(function (r) { return r.prod === pn && r.valid && PF().inR(r.pay, X.Rg); });
+  var por = {}; R.forEach(function (r) { if (/^unidade$/i.test(r.c)) return; var x = por[r.c] = por[r.c] || { tot: 0, mid: 0 }; x.tot++; if (r.canal === "Mídia") x.mid++; });
+  var me = R.filter(function (r) { return r.c === c; }), mid = me.filter(function (r) { return r.canal === "Mídia"; }), mods = {}, can = {};
+  mid.forEach(function (r) { var k = /semi/i.test(r.mod) ? "Semipresencial" : /ead/i.test(r.mod) ? "EAD" : "Presencial"; mods[k] = (mods[k] || 0) + 1; var co = /distrib/i.test(r.canalO) ? "Distribuidor" : /revend/i.test(r.canalO) ? "Revendedores" : "Mídia"; can[co] = (can[co] || 0) + 1; });
+  var tm = Object.keys(por).filter(function (k) { return k === c || PF().CFG.consultores && (PF().CFG.consultores[pk] || []).indexOf(k) >= 0; }).map(function (k) { return { c: k, mid: por[k].mid }; }).sort(function (a, b) { return b.mid - a.mid; });
+  var ou = tm.filter(function (x) { return x.c !== c; }), mm = ou.length ? ou.reduce(function (s, x) { return s + x.mid; }, 0) / ou.length : null;
+  return { mid: mid.length, tot: me.length, rep: fbDiv(mid.length, me.length), mods: mods, can: can, vel: o.dec ? mid.length / o.dec : null, pos: tm.map(function (x) { return x.c; }).indexOf(c) + 1 || null, n: tm.length, mediaTime: mm, difTime: mm ? (mid.length - mm) / mm : null };
+}
+/* ---------- evolução semana a semana (dias úteis efetivos, períodos equivalentes pela velocidade/dia) ---------- */
+function fbSemanas(c, D, n) {
+  var w = D.getDay(), mon = fbAdd(fbD0(D), -(w === 0 ? 6 : w - 1)), adm = fbAdm(c), out = [];
+  for (var k = n - 1; k >= 0; k--) {
+    var m0 = fbAdd(mon, -7 * k), fimS = fbAdd(m0, 6), end = fimS < D ? fimS : D, sex = fbAdd(m0, 4), ini = adm && adm > m0 ? adm : m0;
+    if (ini > end) continue;
+    var X = fbX("semana", fbKey(end)), P = X[fbPkKey(fbPk(c))] || { rows: [] }, me = fbLinha(P.rows, c);
+    var dec = PF().bizCount(ini, end < sex ? end : sex), tot = PF().bizCount(ini, sex), meta = me.mt > 0 ? me.mt : null, esp;
+    if (meta != null && !(me.mImp || me.mInd)) { var dd = X.biz ? meta / X.biz : null; esp = dd != null ? dd * dec : null; meta = dd != null ? dd * tot : null; } else esp = meta != null && tot ? meta * dec / tot : null;
+    var mid = me.m || 0;
+    out.push({ ini: m0, fim: end, atual: k === 0, dec: dec, tot: tot, real: me.t || 0, meta: meta, esp: esp, ating: fbDiv(me.t || 0, esp), vel: dec ? (me.t || 0) / dec : null, velEsp: esp != null && dec ? esp / dec : null, h: me.h || 0, m: me.m || 0, mid: mid, ph: null });
+  }
+  return out;
+}
+function fbTend(S) {
+  var L = S.filter(function (s) { return s.vel != null && s.dec > 0; }); if (L.length < 2) return { cls: "n", nome: "Sem base", txt: "Ainda não há duas semanas com dias trabalhados para comparar." };
+  var a = L[L.length - 2], b = L[L.length - 1], z = L.length > 2 ? L[L.length - 3] : null, dv = a.vel ? (b.vel - a.vel) / a.vel : (b.vel > 0 ? 1 : 0), nome, cls;
+  if (dv >= 0.1) { var rec = (a.ating != null && a.ating < 1) || (z && z.vel != null && a.vel < z.vel); nome = rec ? "Recuperação" : "Crescimento"; cls = "g"; }
+  else if (dv <= -0.1) { nome = "Queda"; cls = "r"; } else { nome = "Estabilidade"; cls = "y"; }
+  return { cls: cls, nome: nome, dv: dv, a: a, b: b, txt: "Velocidade foi de " + fbN(a.vel, 1) + " para " + fbN(b.vel, 1) + " matrícula(s)/dia (" + fbSP(dv) + ")" + (b.atual ? " · semana atual com " + b.dec + " dia(s) útil(eis)" : "") + "." };
+}
+/* ---------- Performance Hunter (mesmo banco, leitura somente; regras do próprio Hunter) ---------- */
+async function fbTudo(t, cols) { var out = [], de = 0; for (;;) { var r = await sb.from(t).select(cols).range(de, de + 999); if (r.error) throw r.error; out = out.concat(r.data || []); if (!r.data || r.data.length < 1000) break; de += 1000; } return out; }
+async function fbHunterCarregar() {
+  FB.hunter = null; FB.hunterErr = "";
+  if (DEMO) { FB.hunterErr = "Ambiente de teste: o Performance Hunter não está conectado."; return; }
+  try {
+    var cs = await fbTudo("mp_v_consultores_publico", "*"), rk = await fbTudo("mp_v_ranking", "*"), ln = await fbTudo("mp_v_linhas", "id,consultor_id,competencia,formato"), dts = {};
+    try { var r = await sb.rpc("mp_linhas_dt", { p_token: null }); if (!r.error) (r.data || []).forEach(function (x) { dts[x.id] = String(x.dt).slice(0, 10); }); } catch (e) { }
+    FB.hunter = { cons: cs, rk: rk, ln: ln.map(function (l) { return { cid: l.consultor_id, comp: String(l.competencia).slice(0, 7), fmt: String(l.formato || ""), dt: dts[l.id] || null }; }), temDt: Object.keys(dts).length > 0 };
+  } catch (e) { FB.hunterErr = "Não consegui ler o Performance Hunter: " + errMsg(e); }
+}
+function fbNorm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim(); }
+function fbMpId(c) {
+  if (FB.mapa[c]) return FB.mapa[c]; if (!FB.hunter) return null; var n = fbNorm(c), L = FB.hunter.cons;
+  var x = L.filter(function (k) { return fbNorm(k.nome_exibicao) === n || fbNorm(k.nome) === n; }); if (x.length === 1) return x[0].id;
+  var p = n.split(" ")[0]; x = L.filter(function (k) { return fbNorm(k.nome_exibicao || k.nome).split(" ")[0] === p; }); if (x.length === 1) return x[0].id;
+  x = L.filter(function (k) { return fbNorm(k.nome).split(" ")[0] === p; }); return x.length === 1 ? x[0].id : null;
+}
+function fbHunter(c, D) {
+  if (!FB.hunter) return null; var id = fbMpId(c); if (!id) return { semMapa: true };
+  var H = FB.hunter, ca = fbKey(D).slice(0, 7), pv = new Date(D.getFullYear(), D.getMonth() - 1, 1), cp = fbKey(pv).slice(0, 7);
+  var lin = function (comp) { return H.rk.filter(function (r) { return String(r.competencia).slice(0, 7) === comp; }); };
+  var rank = function (comp) { return lin(comp).filter(function (r) { return r.meta_total > 0; }).sort(function (a, b) { return b.realizado_valido / b.meta_total - a.realizado_valido / a.meta_total || b.realizado_valido - a.realizado_valido; }); };
+  var um = function (comp) { return lin(comp).filter(function (r) { return r.consultor_id === id; })[0] || null; };
+  var A = um(ca), B = um(cp), rA = rank(ca), rB = rank(cp), adm = fbAdm(c);
+  var i0 = new Date(D.getFullYear(), D.getMonth(), 1), ini = adm && adm > i0 ? adm : i0, fim = new Date(D.getFullYear(), D.getMonth() + 1, 0);
+  var dec = PF().bizCount(ini, D), tot = PF().bizCount(ini, fim), rest = PF().bizCount(fbAdd(D, 1), fim), pIni = new Date(pv), pFim = new Date(D.getFullYear(), D.getMonth(), 0), pTot = PF().bizCount(pIni, pFim);
+  var cur = { meta: A && A.meta_total > 0 ? A.meta_total : null, real: A ? A.realizado_valido || 0 : 0 };
+  cur.esp = cur.meta != null && tot ? cur.meta * dec / tot : null; cur.atingMeta = fbDiv(cur.real, cur.meta); cur.atingEsp = fbDiv(cur.real, cur.esp); cur.gap = cur.esp != null ? cur.real - cur.esp : null;
+  cur.media = dec ? cur.real / dec : null; cur.proj = cur.media != null ? Math.round(cur.media * tot) : null; cur.nec = cur.meta != null ? Math.max(0, cur.meta - cur.real) : null; cur.necDia = cur.nec != null && rest ? cur.nec / rest : null;
+  cur.pos = rA.map(function (r) { return r.consultor_id; }).indexOf(id) + 1 || null; cur.n = rA.length;
+  var prev = B ? { meta: B.meta_total > 0 ? B.meta_total : null, real: B.realizado_valido || 0 } : null;
+  if (prev) { prev.ating = fbDiv(prev.real, prev.meta); prev.gap = prev.meta != null ? prev.real - prev.meta : null; prev.media = pTot ? prev.real / pTot : null; prev.pos = rB.map(function (r) { return r.consultor_id; }).indexOf(id) + 1 || null; prev.n = rB.length; }
+  var eq = null; if (H.temDt && prev) { var nth = 0, lim = null; for (var d = new Date(pIni); d <= pFim; d = fbAdd(d, 1)) if (PF().isBiz(d)) { nth++; if (nth === dec) { lim = fbKey(d); break; } } if (!lim) lim = fbKey(pFim);
+    var real0 = H.ln.filter(function (l) { return l.cid === id && l.comp === cp && l.dt && l.dt <= lim && !/extra/i.test(l.fmt); }).length; eq = { dias: dec, ate: lim, real: real0, evol: real0 ? (cur.real - real0) / real0 : null }; }
+  return { id: id, mes: ca, mesAnt: cp, cur: cur, prev: prev, eq: eq, dec: dec, tot: tot, rest: rest };
+}
+function fbHunterSemana(c, s) { if (!FB.hunter || !FB.hunter.temDt) return null; var id = fbMpId(c); if (!id) return null; var a = fbKey(s.ini), b = fbKey(s.fim); return FB.hunter.ln.filter(function (l) { return l.cid === id && l.dt && l.dt >= a && l.dt <= b && !/extra/i.test(l.fmt); }).length; }
+/* ---------- montagem dos dados do consultor ---------- */
+function fbMontar(c, D) {
+  var o = { c: c, D: D, pk: fbPk(c), per: {}, mid: {}, sem: fbSemanas(c, D, 6), hun: fbHunter(c, D) };
+  FB_PER.forEach(function (p) { o.per[p[0]] = fbPer(c, p[0], D); o.mid[p[0]] = fbMid(c, p[0], D); });
+  o.sem.forEach(function (s) { s.ph = fbHunterSemana(c, s); });
+  o.tend = fbTend(o.sem);
+  var Xm = o.per.mes.X, pn = FB_PKN[o.pk];
+  o.aceites = Xm.R.filter(function (r) { return r.c === c && r.prod === pn && r.stk === "aceite" && PF().inR(r.pay, Xm.Rg); }).length;
+  o.ciclo = "Ciclo desde " + fbDm(PF().CIC0); o.diag = fbDiag(o); return o;
+}
+/* ---------- diagnóstico automático (só números; nunca conclui comportamento) ---------- */
+function fbDiag(o) {
+  var P = [], A = [], Dr = [], m = o.per.mes, s = o.per.semana, t = o.tend, h = o.hun, md = o.mid.mes, fimMes = fbDm(m.fim);
+  if (t.nome === "Crescimento" || t.nome === "Recuperação") P.push("Evolução de performance: " + t.nome.toLowerCase() + " na última semana — " + t.txt.replace(/\.$/, "") + (m.ating != null && m.ating < 1 ? ", mesmo ainda abaixo do esperado no mês." : "."));
+  if (t.nome === "Queda") A.push("Evolução de performance: queda de ritmo na última semana — " + t.txt.replace(/\.$/, "") + (m.ating != null && m.ating >= 1 ? ", apesar de estar acima do esperado no mês." : "."));
+  if (t.nome === "Estabilidade") (m.ating != null && m.ating >= 1 ? P : A).push("Evolução de performance: ritmo estável — " + t.txt);
+  if (m.ating != null) { if (m.ating >= 1) P.push("Mês: " + fbN(m.real) + " matrículas para " + fbE(m.esp) + " esperadas até hoje (" + fbP(m.ating) + ")."); else A.push("Mês: " + fbN(m.real) + " de " + fbE(m.esp) + " esperadas até hoje (" + fbP(m.ating) + ") · GAP de " + fbN(Math.abs(m.gap), 1) + " matrícula(s)."); }
+  if (s.ating != null) { if (s.ating >= 1) P.push("Semana: " + fbN(s.real) + " de " + fbE(s.esp) + " esperadas (" + fbP(s.ating) + ")."); else if (s.dec >= 2) A.push("Semana: " + fbN(s.real) + " de " + fbE(s.esp) + " esperadas (" + fbP(s.ating) + ")."); }
+  if (m.difTime != null) { if (m.difTime >= 0.1) P.push("Velocidade " + fbSP(m.difTime) + " acima da média do time (" + fbN(m.vel, 1) + " × " + fbN(m.mediaTime, 1) + "/dia)."); else if (m.difTime <= -0.15) A.push("Velocidade " + fbSP(m.difTime) + " abaixo da média do time (" + fbN(m.vel, 1) + " × " + fbN(m.mediaTime, 1) + "/dia)."); }
+  if (h && h.cur && h.cur.atingEsp != null) { if (h.cur.atingEsp >= 1) P.push("Hunter: " + fbN(h.cur.real) + " no mês, acima do esperado até hoje (" + fbP(h.cur.atingEsp) + ")."); else A.push("Hunter: " + fbN(h.cur.real) + " de " + fbE(h.cur.esp) + " esperadas até hoje (" + fbP(h.cur.atingEsp) + ")."); }
+  if (h && h.eq && h.eq.evol != null) (h.eq.evol >= 0 ? P : A).push("Hunter × mês anterior no mesmo ponto (" + h.eq.dias + " dias úteis): " + fbN(h.cur.real) + " × " + fbN(h.eq.real) + " (" + fbSP(h.eq.evol) + ").");
+  if (md.difTime != null) { if (md.difTime >= 0.2 && md.mid > 0) P.push("Mídias: " + fbN(md.mid) + " matrículas no mês, acima da média do time (" + fbN(md.mediaTime, 1) + ")."); else if (md.difTime <= -0.3) A.push("Mídias: " + fbN(md.mid) + " matrículas no mês, abaixo da média do time (" + fbN(md.mediaTime, 1) + ")."); }
+  if (m.velNec != null && m.vel != null && m.velNec > m.vel && m.saldo > 0) Dr.push("Elevar a média diária de " + fbN(m.vel, 1) + " para " + fbN(m.velNec, 1) + " matrícula(s)/dia até " + fimMes + " para entregar a meta do mês (faltam " + fbN(m.saldo) + ").");
+  if (t.nome === "Queda" && t.a) Dr.push("Retomar o ritmo da semana anterior: " + fbN(t.a.vel, 1) + " matrícula(s)/dia.");
+  if (h && h.cur && h.cur.nec > 0 && h.cur.necDia != null) Dr.push("Hunter: gerar " + fbN(h.cur.nec) + " matrícula(s) até " + fimMes + " (≈ " + fbN(h.cur.necDia, 1) + "/dia) — intensificar a geração de oportunidades próprias.");
+  if (md.difTime != null && md.difTime <= -0.3) Dr.push("Melhorar o aproveitamento das mídias recebidas.");
+  if (o.aceites > 0) Dr.push("Acompanhar e cobrar os " + o.aceites + " aceite(s) pendente(s) do mês.");
+  return { pos: P, aten: A, dir: Dr };
+}
+/* ---------- texto compartilhável (sem ranking, sem dados de colegas, sem percepções não aprovadas) ---------- */
+function fbTexto(o, d) {
+  var L = [], m = o.per.mes, s = o.per.semana, cc = o.per.ciclo, add = function (x) { if (x) L.push(x); };
+  L.push("*FEEDBACK INDIVIDUAL — " + o.c.toUpperCase() + "*"); L.push("Data: " + fbDt(o.D)); L.push("Período analisado: " + (d.periodo || ("01/" + ("0" + (o.D.getMonth() + 1)).slice(-2) + " a " + fbDm(o.D)))); L.push("");
+  L.push("*PACE — ENTREGA ATÉ O MOMENTO*");
+  if (s.esp != null) add("• Semana: " + fbN(s.real) + " de " + fbE(s.esp) + " matrículas");
+  if (m.esp != null) add("• Mês: " + fbN(m.real) + " de " + fbE(m.esp) + " matrículas esperadas até hoje (meta do mês: " + fbN(m.meta) + ")");
+  if (cc.esp != null) add("• Ciclo: " + fbN(cc.real) + " de " + fbE(cc.esp) + " matrículas");
+  if (m.ating != null) add("• Atingimento: " + fbP(m.ating));
+  if (m.vel != null) add("• Velocidade diária: " + fbN(m.vel, 1) + " matrícula(s)/dia");
+  if (m.saldo != null) add("• Volume necessário para entrega: " + fbN(m.saldo) + (m.velNec != null && m.saldo > 0 ? " (≈ " + fbN(m.velNec, 1) + "/dia até " + fbDm(m.fim) + ")" : ""));
+  L.push(""); L.push("*EVOLUÇÃO DE PERFORMANCE*");
+  o.sem.slice(-4).forEach(function (w) { add("• " + fbDm(w.ini) + (w.atual ? " (atual)" : "") + ": " + fbN(w.real) + (w.esp != null ? " de " + fbE(w.esp) : "") + " · " + fbN(w.vel, 1) + "/dia"); });
+  add("• Tendência: " + o.tend.nome + (o.tend.dv != null ? " (" + fbSP(o.tend.dv) + " na velocidade)" : ""));
+  var h = o.hun; if (h && h.cur) { L.push(""); L.push("*PERFORMANCE HUNTER*"); if (h.prev) add("• Mês anterior: " + fbN(h.prev.real) + (h.prev.meta != null ? " de " + fbN(h.prev.meta) + " (" + fbP(h.prev.ating) + ")" : ""));
+    add("• Mês atual: " + fbN(h.cur.real) + (h.cur.meta != null ? " de " + fbN(h.cur.meta) : "")); if (h.cur.atingEsp != null) add("• Atingimento até hoje: " + fbP(h.cur.atingEsp)); if (h.eq && h.eq.evol != null) add("• Evolução × mês anterior no mesmo ponto: " + fbSP(h.eq.evol)); }
+  var md = o.mid.mes; L.push(""); L.push("*PERFORMANCE DE MÍDIAS*"); add("• Matrículas realizadas: " + fbN(md.mid)); add("• Conversão: indisponível no momento");
+  if (md.rep != null) add("• Representatividade na produção: " + fbP(md.rep)); if (md.vel != null) add("• Velocidade: " + fbN(md.vel, 1) + "/dia");
+  if (d.acoes !== "" && d.acoes != null) { L.push(""); L.push("*AÇÕES COMERCIAIS*"); add("• Ações realizadas: " + fbN(+d.acoes)); }
+  var pos = d.pos.filter(Boolean), at = d.aten.filter(Boolean), pc = (d.percComp || []);
+  if (pos.length) { L.push(""); L.push("*PONTOS POSITIVOS*"); pos.forEach(function (x) { add("• " + x); }); }
+  if (at.length || pc.length) { L.push(""); L.push("*OPORTUNIDADES DE EVOLUÇÃO*"); at.forEach(function (x) { add("• " + x); }); pc.forEach(function (x) { add("• " + x); }); }
+  var tx = fbTextoDir(o, d, true); if (tx) { L.push(""); L.push(tx); }
+  return L.join("\n").replace(/\n{3,}/g, "\n\n");
+}
+function fbTextoDir(o, d, dentro) {
+  var dir = d.dir.filter(Boolean), cb = d.comb.filter(function (x) { return x.texto; }); if (!dir.length && !cb.length && !d.prazo && !d.proximo) return "";
+  var L = [dentro ? "*DIRECIONAMENTOS E COMBINADOS*" : "*DIRECIONAMENTOS E COMBINADOS — " + o.c.toUpperCase() + "*"]; if (!dentro) L.push("Data: " + fbDt(o.D)); if (!dentro) L.push("");
+  dir.forEach(function (x) { L.push("• " + x); });
+  if (cb.length) { L.push(""); L.push("*Combinados:*"); cb.forEach(function (x) { L.push("• " + x.texto + (x.prazo ? " (até " + x.prazo.split("-").reverse().join("/") + ")" : "")); }); }
+  if (d.prazo) { L.push(""); L.push("*Prazo:* " + d.prazo.split("-").reverse().join("/")); }
+  if (d.proximo) L.push("*Próximo acompanhamento:* " + d.proximo.split("-").reverse().join("/"));
+  return L.join("\n");
+}
+/* ---------- tela ---------- */
+function fbCss() {
+  if (document.getElementById("fb-css")) return; var s = document.createElement("style"); s.id = "fb-css"; s.textContent = [
+    ".fb-veu{position:fixed;inset:0;z-index:9000;background:#F6F3FB;overflow:auto;font-family:var(--body,'Plus Jakarta Sans',system-ui,sans-serif);color:#221A35}",
+    ".fb-top{position:sticky;top:0;z-index:5;background:linear-gradient(135deg,#1E0B45,#3B1580 55%,#5B21B6);color:#fff;padding:12px 18px;box-shadow:0 8px 22px -12px rgba(30,11,69,.7);border-bottom:2px solid #F4C552}",
+    ".fb-r1{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.fb-tt{font:900 19px var(--display,Montserrat,system-ui);letter-spacing:.02em;margin-right:6px}.fb-tt b{color:#F4C552}",
+    ".fb-sel{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border:1px solid rgba(244,197,82,.45);border-radius:14px;padding:4px 10px 4px 4px}.fb-sel img,.fb-sel .ph{width:38px;height:38px;border-radius:50%;object-fit:cover;border:2px solid #F4C552;background:#fff}.fb-sel select{background:transparent;border:0;color:#fff;font:800 15px var(--display,Montserrat,system-ui);outline:none;max-width:230px}.fb-sel option{color:#221A35}",
+    ".fb-dt{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:7px 9px;font:700 13px var(--body,'Plus Jakarta Sans',system-ui,sans-serif);color-scheme:dark}",
+    ".fb-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:11.5px;color:#DDD2F7;margin-left:auto}.fb-meta b{color:#fff}",
+    ".fb-bt{font:800 12px var(--display,Montserrat,system-ui);border:1px solid rgba(244,197,82,.7);background:rgba(255,255,255,.08);color:#fff;border-radius:10px;padding:8px 11px;cursor:pointer;white-space:nowrap}.fb-bt:hover{background:rgba(255,255,255,.16)}.fb-bt.gd{background:linear-gradient(180deg,#FFE08A,#F4C552);color:#3A2306;border-color:#FFE9A8}.fb-bt.x{border-color:rgba(255,255,255,.35)}",
+    ".fb-tabs{display:flex;gap:4px;margin-top:10px;flex-wrap:wrap}.fb-tabs button{font:800 12px var(--display,Montserrat,system-ui);border:0;background:rgba(255,255,255,.08);color:#E9E1FF;border-radius:9px;padding:8px 12px;cursor:pointer}.fb-tabs button.on{background:#fff;color:#3B1580;box-shadow:0 2px 8px rgba(0,0,0,.2)}",
+    ".fb-w{max-width:1360px;margin:0 auto;padding:14px 18px 40px}.fb-g{display:grid;gap:12px}.g2{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}.g4{grid-template-columns:repeat(4,minmax(0,1fr))}.g6{grid-template-columns:repeat(6,minmax(0,1fr))}@media(max-width:1100px){.g4,.g6{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:1fr 1fr}}@media(max-width:720px){.g2,.g3,.g4,.g6{grid-template-columns:1fr}}",
+    ".fb-c{background:#fff;border:1px solid #E9E2F6;border-radius:16px;padding:14px;box-shadow:0 10px 24px -20px rgba(59,21,128,.5);min-width:0}.fb-c h3{margin:0 0 10px;font:900 13px var(--display,Montserrat,system-ui);letter-spacing:.04em;text-transform:uppercase;color:#3B1580;display:flex;align-items:center;gap:8px}.fb-c h3 small{margin-left:auto;font:700 11px var(--body,'Plus Jakarta Sans',system-ui,sans-serif);text-transform:none;letter-spacing:0;color:#8A80A3}",
+    ".fb-k small{display:block;font-size:10.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#7A7092}.fb-k b{display:block;font:900 27px var(--display,Montserrat,system-ui);line-height:1.1;color:#221A35;margin-top:3px}.fb-k b i{font-style:normal;font-size:14px;color:#8A80A3;font-weight:700}.fb-k span{display:block;font-size:11.5px;color:#6B6283;margin-top:2px}",
+    ".fb-k.g b{color:#15803D}.fb-k.y b{color:#B45309}.fb-k.r b{color:#DC2626}.fb-bar{height:7px;border-radius:7px;background:#F0EBF8;overflow:hidden;margin-top:7px}.fb-bar i{display:block;height:100%;border-radius:7px;background:#94A3B8}.fb-bar i.g{background:linear-gradient(90deg,#4ADE80,#16A34A)}.fb-bar i.y{background:linear-gradient(90deg,#FDE68A,#F59E0B)}.fb-bar i.r{background:linear-gradient(90deg,#FCA5A5,#EF4444)}",
+    ".fb-tb{width:100%;border-collapse:collapse;font-size:12.5px}.fb-tb th{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:#7A7092;text-align:right;padding:6px 8px;border-bottom:1px solid #EEE8F8;white-space:nowrap}.fb-tb th:first-child,.fb-tb td:first-child{text-align:left}.fb-tb td{padding:7px 8px;border-bottom:1px solid #F4F0FA;text-align:right;white-space:nowrap}.fb-c .fb-tb td{white-space:normal}.fb-tb tr.at td{background:#FBF8FF;font-weight:800}",
+    ".fb-pl{display:inline-block;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:800}.fb-pl.g{background:#DCFCE7;color:#15803D}.fb-pl.y{background:#FEF3C7;color:#B45309}.fb-pl.r{background:#FEE2E2;color:#DC2626}.fb-pl.n{background:#F1F0F5;color:#6B7280}",
+    ".fb-tend{display:flex;gap:12px;align-items:center;border-radius:14px;padding:12px 14px;border:1.5px solid}.fb-tend.g{background:#F0FDF4;border-color:#86EFAC}.fb-tend.r{background:#FEF2F2;border-color:#FCA5A5}.fb-tend.y{background:#FFFBEB;border-color:#FDE68A}.fb-tend.n{background:#F9FAFB;border-color:#E5E7EB}.fb-tend .ic{font-size:30px}.fb-tend b{display:block;font:900 20px var(--display,Montserrat,system-ui)}.fb-tend.g b{color:#15803D}.fb-tend.r b{color:#DC2626}.fb-tend.y b{color:#B45309}.fb-tend span{font-size:12.5px;color:#4B4463}",
+    ".fb-li{display:flex;flex-direction:column;gap:6px}.fb-it{display:flex;gap:6px;align-items:flex-start}.fb-it textarea,.fb-in,.fb-ta{width:100%;box-sizing:border-box;border:1px solid #DDD4EE;border-radius:10px;padding:8px 10px;font:600 13px/1.45 var(--body,'Plus Jakarta Sans',system-ui,sans-serif);color:#221A35;background:#FDFCFF;resize:vertical}.fb-it textarea{min-height:38px}.fb-it button,.fb-mini{border:0;background:#F1ECFA;color:#5B21B6;border-radius:8px;padding:6px 9px;font:800 11.5px var(--body,'Plus Jakarta Sans',system-ui,sans-serif);cursor:pointer;white-space:nowrap}.fb-mini.gd{background:#5B21B6;color:#fff}.fb-mini.rd{background:#FEE2E2;color:#B91C1C}",
+    ".fb-lb{display:block;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#7A7092;margin:10px 0 4px}.fb-sec{border-left:3px solid #F4C552;padding-left:10px}.fb-pos{border-left-color:#22C55E}.fb-ate{border-left-color:#F59E0B}.fb-dir{border-left-color:#5B21B6}",
+    ".fb-pc{border:1px solid #EEE8F8;border-radius:12px;padding:9px 11px;font-size:12.5px;background:#FDFCFF}.fb-pc .d{font-size:11px;color:#7A7092;font-weight:700;display:flex;gap:6px;align-items:center}.fb-pc.positiva{border-left:4px solid #22C55E}.fb-pc.atencao{border-left:4px solid #F59E0B}.fb-pc.neutra{border-left:4px solid #94A3B8}",
+    ".fb-cb{display:grid;grid-template-columns:1fr 130px 130px auto;gap:6px;align-items:center;font-size:12.5px;padding:6px 0;border-bottom:1px solid #F4F0FA}.fb-cb.venc .pz{color:#B91C1C;font-weight:800}.fb-cb select,.fb-cb input{border:1px solid #DDD4EE;border-radius:8px;padding:5px 7px;font:700 12px var(--body,'Plus Jakarta Sans',system-ui,sans-serif)}",
+    ".fb-cls{display:flex;gap:8px;flex-wrap:wrap}.fb-cls label{display:flex;gap:6px;align-items:center;font-size:12.5px;border:1px solid #E5DFF3;border-radius:10px;padding:6px 10px;cursor:pointer}",
+    ".fb-out{width:100%;box-sizing:border-box;min-height:340px;border:1px solid #DDD4EE;border-radius:12px;padding:12px;font:13px/1.5 ui-monospace,Consolas,monospace;background:#FDFCFF}",
+    ".fb-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.fb-acts .fb-mini{padding:9px 13px;font-size:12.5px}",
+    ".fb-vz{padding:30px;text-align:center;color:#6B6283;font-weight:700}.fb-ind{color:#9CA3AF;font-weight:700;font-size:12px}.fb-hist{border:1px solid #EEE8F8;border-radius:12px;padding:10px 12px;margin-bottom:8px}.fb-hist summary{cursor:pointer;font-weight:800;font-size:13px;display:flex;gap:10px;align-items:center}.fb-hist pre{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,Consolas,monospace;background:#FBF9FE;border-radius:10px;padding:10px;margin-top:8px}",
+    ".fb-pop{position:fixed;inset:0;z-index:9100;background:rgba(20,10,45,.55);display:flex;align-items:center;justify-content:center;padding:16px}.fb-pop>div{background:#fff;border-radius:16px;padding:16px;width:min(520px,100%);box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}",
+    "@media print{.fb-top,.fb-acts{display:none}}"
+  ].join(""); document.head.appendChild(s);
+}
+function fbFoto(c) { var f = (typeof fotoDe === "function" ? fotoDe(c) : "") || ((IMGS.fotos || {})[c]) || ((IMGS.fotos || {})[String(c).split(" ")[0]]) || ""; return f; }
+function fbK(lbl, v, sub, cls, bar) { return '<div class="fb-c fb-k ' + (cls || "") + '"><small>' + lbl + '</small><b>' + v + '</b>' + (sub ? '<span>' + sub + '</span>' : '') + (bar != null ? '<div class="fb-bar"><i class="' + fbBand(bar) + '" style="width:' + Math.max(2, Math.min(100, bar * 100)) + '%"></i></div>' : '') + '</div>'; }
+function fbGraf(S) {
+  var W = 640, H = 210, L = 30, R = 34, T = 18, B = 34, n = S.length || 1, cw = (W - L - R) / n, mx = 1, mv = 0.5;
+  S.forEach(function (s) { mx = Math.max(mx, s.real, s.esp || 0); mv = Math.max(mv, s.vel || 0, s.velEsp || 0); }); mx = Math.ceil(mx * 1.15); mv = mv * 1.25;
+  var y = function (v) { return T + (H - T - B) * (1 - v / mx); }, yv = function (v) { return T + (H - T - B) * (1 - v / mv); }, g = "", pts = [];
+  for (var k = 0; k <= 4; k++) { var vv = mx * k / 4; g += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(vv) + '" y2="' + y(vv) + '" stroke="#F1ECF8"/><text x="' + (L - 5) + '" y="' + (y(vv) + 3) + '" font-size="9" text-anchor="end" fill="#9A93AE">' + Math.round(vv) + '</text>'; }
+  S.forEach(function (s, i) { var cx = L + cw * i + cw / 2, bw = Math.min(30, cw * 0.32), b = fbBand(s.ating), col = { g: "#16A34A", y: "#F59E0B", r: "#EF4444", n: "#94A3B8" }[b];
+    if (s.esp != null) g += '<rect x="' + (cx - bw - 2) + '" y="' + y(s.esp) + '" width="' + bw + '" height="' + (y(0) - y(s.esp)) + '" rx="4" fill="#E4DDF3"><title>Esperado: ' + fbE(s.esp) + '</title></rect>';
+    g += '<rect x="' + (cx + 2) + '" y="' + y(s.real) + '" width="' + bw + '" height="' + Math.max(0, y(0) - y(s.real)) + '" rx="4" fill="' + col + '"><title>Realizado: ' + s.real + '</title></rect><text x="' + (cx + 2 + bw / 2) + '" y="' + (y(s.real) - 4) + '" font-size="10.5" font-weight="800" text-anchor="middle" fill="#221A35">' + s.real + '</text>';
+    g += '<text x="' + cx + '" y="' + (H - B + 14) + '" font-size="10" text-anchor="middle" fill="' + (s.atual ? "#5B21B6" : "#6B6580") + '" font-weight="' + (s.atual ? 800 : 600) + '">' + fbDm(s.ini) + (s.atual ? " ▸" : "") + '</text><text x="' + cx + '" y="' + (H - B + 26) + '" font-size="9" text-anchor="middle" fill="#9A93AE">' + s.dec + ' dia(s)</text>';
+    if (s.vel != null) pts.push([cx, yv(s.vel), s.vel]); });
+  if (pts.length > 1) g += '<polyline points="' + pts.map(function (p) { return p[0] + "," + p[1]; }).join(" ") + '" fill="none" stroke="#5B21B6" stroke-width="2.5" stroke-linejoin="round"/>';
+  pts.forEach(function (p) { g += '<circle cx="' + p[0] + '" cy="' + p[1] + '" r="4" fill="#fff" stroke="#5B21B6" stroke-width="2.5"><title>' + fbN(p[2], 1) + '/dia</title></circle><text x="' + (p[0] + 6) + '" y="' + (p[1] - 6) + '" font-size="9.5" font-weight="800" fill="#5B21B6">' + fbN(p[2], 1) + '</text>'; });
+  return '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;height:auto" role="img" aria-label="Evolução semanal">' + g + '</svg><div style="display:flex;gap:14px;font-size:11px;color:#6B6283;margin-top:4px"><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#E4DDF3"></i> esperado</span><span><i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:#16A34A"></i> realizado (cor = atingimento)</span><span style="color:#5B21B6">● velocidade/dia</span></div>';
+}
+function fbTabSem(S) {
+  return '<table class="fb-tb"><thead><tr><th>Semana</th><th>Dias úteis</th><th>Esperado</th><th>Realizado</th><th>Ating.</th><th>Vel./dia</th><th>Hunter (PACE)</th><th>Mídias*</th><th>Perf. Hunter</th></tr></thead><tbody>' +
+    S.map(function (s, i) { var a = i ? S[i - 1] : null, dv = a && a.vel ? (s.vel - a.vel) / a.vel : null;
+      return '<tr class="' + (s.atual ? "at" : "") + '"><td>' + fbDm(s.ini) + "–" + fbDm(s.fim) + (s.atual ? " · atual" : "") + '</td><td>' + s.dec + "/" + s.tot + '</td><td>' + fbE(s.esp) + '</td><td><b>' + s.real + '</b></td><td><span class="fb-pl ' + fbBand(s.ating) + '">' + fbP(s.ating) + '</span></td><td>' + fbN(s.vel, 1) + (dv != null ? ' <small style="color:' + (dv >= 0 ? "#15803D" : "#DC2626") + '">' + fbSP(dv) + '</small>' : "") + '</td><td>' + s.h + '</td><td>' + s.mid + '</td><td>' + (s.ph == null ? '<span class="fb-ind">—</span>' : s.ph) + '</td></tr>'; }).join("") +
+    '</tbody></table><div class="fb-ind" style="margin-top:6px">*Mídias = Mídia + Distribuidor + Revendedores (como no PACE). Velocidade = realizado ÷ dias úteis trabalhados na semana (compara semanas de tamanhos diferentes de forma justa).</div>';
+}
+function fbCardPer(p, nome) {
+  return '<div class="fb-c"><h3>' + nome + '<small>' + (p.per === "dia" ? fbDm(p.fim) : fbDm(p.ini) + " a " + fbDm(p.fim)) + '</small></h3><div class="fb-g g2"><div class="fb-k ' + fbBand(p.ating) + '"><small>Realizado / esperado</small><b>' + fbN(p.real) + ' <i>/ ' + fbE(p.esp) + '</i></b><span>Meta do período: ' + fbN(p.meta) + '</span></div><div class="fb-k ' + fbBand(p.ating) + '"><small>Atingimento</small><b>' + fbP(p.ating) + '</b><span>Desvio ' + fbSP(p.desvio) + ' · GAP ' + fbS(p.gap, 1) + '</span></div></div>' +
+    '<div class="fb-bar"><i class="' + fbBand(p.ating) + '" style="width:' + Math.max(2, Math.min(100, (p.ating || 0) * 100)) + '%"></i></div>' +
+    '<table class="fb-tb" style="margin-top:8px"><tr><td>Dias úteis trabalhados</td><td>' + p.dec + (p.per !== "dia" ? " de " + p.tot : "") + '</td></tr><tr><td>Velocidade realizada / esperada</td><td><b>' + fbN(p.vel, 1) + '</b> / ' + fbN(p.velEsp, 1) + '</td></tr>' +
+    (p.per !== "dia" ? '<tr><td>Necessário para recuperar</td><td>' + (p.saldo == null ? "—" : fbN(p.saldo) + " · " + (p.rest ? fbN(p.velNec, 1) + "/dia em " + p.rest + " dia(s)" : "sem dias restantes")) + '</td></tr>' : "") +
+    '<tr><td>Ranking (atingimento)</td><td>' + (p.pos ? p.pos + "º de " + p.n : "—") + '</td></tr><tr><td>Velocidade × média do time</td><td>' + fbN(p.vel, 1) + " × " + fbN(p.mediaTime, 1) + ' <span class="fb-pl ' + (p.difTime == null ? "n" : p.difTime >= 0 ? "g" : "r") + '">' + fbSP(p.difTime) + '</span></td></tr></table></div>';
+}
+function fbRender() {
+  var v = document.querySelector(".fb-veu"); if (!v) return; var o = FB.data, cs = fbCons(), f = o ? fbFoto(o.c) : "";
+  var top = '<div class="fb-top"><div class="fb-r1"><div class="fb-tt">📝 CENTRAL DE <b>FEEDBACKS</b></div><div class="fb-sel">' + (f ? '<img src="' + f + '" alt="">' : '<span class="ph"></span>') + '<select id="fb-c"><option value="">Selecione o consultor</option>' + cs.map(function (c) { return '<option' + (c === FB.cons ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></div>' +
+    '<input type="date" class="fb-dt" id="fb-d" value="' + fbKey(FB.D || PF().TODAY) + '" title="Data do feedback">' +
+    '<div class="fb-meta">' + (o ? '<span>' + o.ciclo + '</span><span>Mês: <b>' + fbDm(o.per.mes.ini) + ' a ' + fbDm(o.D) + '</b></span><span>Dias úteis trabalhados no mês: <b>' + o.per.mes.dec + '</b></span>' : '') + (FB.at ? '<span>Atualizado: <b>' + FB.at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</b></span>' : '') + '</div>' +
+    '<button class="fb-bt" id="fb-at">↻ Atualizar indicadores</button><button class="fb-bt" id="fb-np">＋ Percepção</button><button class="fb-bt gd" id="fb-nf">📝 Novo feedback</button><button class="fb-bt x" id="fb-x">✕</button></div>' +
+    '<div class="fb-tabs">' + [["geral", "Visão geral"], ["evol", "📈 Evolução de Performance"], ["pace", "PACE"], ["hunter", "Performance Hunter"], ["midias", "Mídias"], ["feedback", "Feedback"], ["hist", "Histórico"]].map(function (t) { return '<button data-fbt="' + t[0] + '" class="' + (FB.tab === t[0] ? "on" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
+  var body = !FB.cons ? '<div class="fb-c fb-vz">Selecione um consultor para carregar os indicadores do PACE, do Controle de Matrículas e do Performance Hunter.</div>' : FB.carregando || !o ? '<div class="fb-c fb-vz">Carregando indicadores…</div>' : fbAba(o);
+  v.innerHTML = top + '<div class="fb-w">' + body + '</div>'; fbLigar(v);
+}
+function fbAba(o) {
+  var t = FB.tab, m = o.per.mes, s = o.per.semana, h = o.hun, md = o.mid.mes, td = o.tend, pend = FB.comb.filter(function (x) { return x.status !== "concluido"; });
+  if (t === "geral") return '<div class="fb-g g6">' + fbK("Mês · realizado", fbN(m.real) + ' <i>/ ' + fbE(m.esp) + '</i>', "esperado até hoje · meta " + fbN(m.meta), fbBand(m.ating), m.ating) + fbK("Atingimento do mês", fbP(m.ating), "GAP " + fbS(m.gap, 1) + " · desvio " + fbSP(m.desvio), fbBand(m.ating)) + fbK("Semana", fbN(s.real) + ' <i>/ ' + fbE(s.esp) + '</i>', fbP(s.ating) + " do esperado", fbBand(s.ating), s.ating) +
+      fbK("Velocidade", fbN(m.vel, 1) + ' <i>/dia</i>', "necessária: " + fbN(m.velNec, 1) + "/dia · time " + fbN(m.mediaTime, 1), m.velNec != null && m.vel != null ? (m.vel >= m.velNec ? "g" : "r") : "") + fbK("Hunter · mês", h && h.cur ? fbN(h.cur.real) + ' <i>/ ' + fbN(h.cur.meta) + '</i>' : "—", h && h.cur ? fbP(h.cur.atingEsp) + " do esperado até hoje" : (FB.hunterErr || (h && h.semMapa ? "vincular consultor" : "indisponível")), h && h.cur ? fbBand(h.cur.atingEsp) : "") +
+      fbK("Mídias · mês", fbN(md.mid), "representam " + fbP(md.rep) + " da produção", "") + '</div>' +
+      '<div class="fb-g g2" style="margin-top:12px"><div class="fb-c"><h3>📈 Evolução de Performance<small>últimas semanas</small></h3><div class="fb-tend ' + td.cls + '"><span class="ic">' + ({ Crescimento: "🚀", "Recuperação": "↗️", Estabilidade: "➡️", Queda: "📉" }[td.nome] || "⏳") + '</span><div><b>' + td.nome + '</b><span>' + esc(td.txt) + '</span></div></div><div style="margin-top:10px">' + fbGraf(o.sem) + '</div></div>' +
+      '<div class="fb-c"><h3>Diagnóstico automático<small>revise na aba Feedback</small></h3><div class="fb-sec fb-pos"><span class="fb-lb">Pontos positivos</span>' + (o.diag.pos.slice(0, 4).map(function (x) { return '<div style="font-size:12.5px;margin:3px 0">✓ ' + esc(x) + '</div>'; }).join("") || '<div class="fb-ind">Nenhum destaque pelos números.</div>') + '</div>' +
+      '<div class="fb-sec fb-ate" style="margin-top:8px"><span class="fb-lb">Pontos de atenção</span>' + (o.diag.aten.slice(0, 4).map(function (x) { return '<div style="font-size:12.5px;margin:3px 0">• ' + esc(x) + '</div>'; }).join("") || '<div class="fb-ind">Nenhum desvio relevante.</div>') + '</div>' +
+      '<div class="fb-sec fb-dir" style="margin-top:8px"><span class="fb-lb">Combinados em aberto</span>' + (pend.slice(0, 4).map(function (x) { var venc = x.prazo && x.prazo < fbKey(PF().TODAY); return '<div style="font-size:12.5px;margin:3px 0">' + (venc ? "⏰ " : "◻ ") + esc(x.texto) + (x.prazo ? ' <small style="color:' + (venc ? "#B91C1C" : "#7A7092") + '">até ' + x.prazo.split("-").reverse().join("/") + '</small>' : "") + '</div>'; }).join("") || '<div class="fb-ind">Nenhum combinado pendente.</div>') + '</div></div></div>';
+  if (t === "evol") return '<div class="fb-g g3"><div class="fb-tend ' + td.cls + '" style="grid-column:span 1"><span class="ic">' + ({ Crescimento: "🚀", "Recuperação": "↗️", Estabilidade: "➡️", Queda: "📉" }[td.nome] || "⏳") + '</span><div><b>' + td.nome + '</b><span>' + esc(td.txt) + '</span></div></div>' +
+      (td.a ? fbK("Semana anterior · " + fbDm(td.a.ini), fbN(td.a.real) + ' <i>/ ' + fbE(td.a.esp) + '</i>', fbN(td.a.vel, 1) + "/dia · " + fbP(td.a.ating), fbBand(td.a.ating), td.a.ating) + fbK("Semana " + (td.b.atual ? "atual" : "") + " · " + fbDm(td.b.ini), fbN(td.b.real) + ' <i>/ ' + fbE(td.b.esp) + '</i>', fbN(td.b.vel, 1) + "/dia · " + fbP(td.b.ating) + " · " + td.b.dec + " dia(s)", fbBand(td.b.ating), td.b.ating) : '') + '</div>' +
+      '<div class="fb-c" style="margin-top:12px"><h3>Produtividade semana a semana<small>esperado × realizado · velocidade</small></h3>' + fbGraf(o.sem) + '</div><div class="fb-c" style="margin-top:12px;overflow:auto">' + fbTabSem(o.sem) + '</div>';
+  if (t === "pace") return '<div class="fb-g g2">' + FB_PER.map(function (p) { return fbCardPer(o.per[p[0]], p[1]); }).join("") + '</div><div class="fb-ind" style="margin-top:8px">Números oficiais do PACE (metas da Gestão de Metas e regras de contagem de cada período). Esperado = meta do período proporcional aos dias úteis já trabalhados. Velocidade = realizado ÷ dias úteis trabalhados. Comparação só com consultores do mesmo produto e com meta.</div>';
+  if (t === "hunter") return fbAbaHunter(o);
+  if (t === "midias") return '<div class="fb-c" style="overflow:auto"><h3>Mídias<small>Mídia + Distribuidor + Revendedores · Controle de Matrículas</small></h3><table class="fb-tb"><thead><tr><th>Período</th><th>Mídias</th><th>Produção total</th><th>Representatividade</th><th>Presencial</th><th>Semipresencial</th><th>EAD</th><th>Mídia/Distrib./Revend.</th><th>Vel./dia</th><th>Ranking</th><th>Média do time</th><th>Conversão</th></tr></thead><tbody>' +
+      FB_PER.map(function (p) { var x = o.mid[p[0]]; return '<tr><td>' + p[1] + '</td><td><b>' + x.mid + '</b></td><td>' + x.tot + '</td><td>' + fbP(x.rep) + '</td><td>' + (x.mods.Presencial || 0) + '</td><td>' + (x.mods.Semipresencial || 0) + '</td><td>' + (x.mods.EAD || 0) + '</td><td>' + (x.can["Mídia"] || 0) + " / " + (x.can.Distribuidor || 0) + " / " + (x.can.Revendedores || 0) + '</td><td>' + fbN(x.vel, 1) + '</td><td>' + (x.pos ? x.pos + "º de " + x.n : "—") + '</td><td>' + fbN(x.mediaTime, 1) + ' <span class="fb-pl ' + (x.difTime == null ? "n" : x.difTime >= 0 ? "g" : "r") + '">' + fbSP(x.difTime) + '</span></td><td><span class="fb-ind">indisponível</span></td></tr>'; }).join("") +
+      '</tbody></table><div class="fb-ind" style="margin-top:8px">Conversão indisponível: o Controle de Matrículas registra as matrículas, mas não as oportunidades de mídia recebidas — sem esse número a taxa não é calculada (não uso o total de matrículas como base). Representatividade = mídias ÷ produção total do consultor.</div></div>';
+  if (t === "feedback") return fbAbaFeedback(o);
+  if (t === "hist") return fbAbaHist(o);
+  return "";
+}
+function fbAbaHunter(o) {
+  var h = o.hun;
+  if (!h) return '<div class="fb-c fb-vz">' + esc(FB.hunterErr || "Performance Hunter indisponível.") + '</div>';
+  var sel = FB.hunter ? '<select id="fb-map" class="fb-in" style="max-width:320px"><option value="">— vincular ao cadastro do Hunter —</option>' + FB.hunter.cons.map(function (k) { return '<option value="' + k.id + '"' + (k.id === (h.id || FB.mapa[o.c]) ? " selected" : "") + '>' + esc(k.nome_exibicao || k.nome) + '</option>'; }).join("") + '</select>' : "";
+  if (h.semMapa) return '<div class="fb-c"><h3>Performance Hunter</h3><p style="font-size:13px">Não encontrei com segurança o cadastro de <b>' + esc(o.c) + '</b> no Performance Hunter. Escolha abaixo (fica salvo):</p>' + sel + '</div>';
+  var c = h.cur, p = h.prev;
+  return '<div class="fb-g g2"><div class="fb-c"><h3>Mês anterior · ' + h.mesAnt.split("-").reverse().join("/") + '<small>fechamento</small></h3>' + (p ? '<div class="fb-g g3">' + fbK("Realizado / meta", fbN(p.real) + ' <i>/ ' + fbN(p.meta) + '</i>', "", fbBand(p.ating), p.ating) + fbK("Atingimento", fbP(p.ating), "GAP " + fbS(p.gap), fbBand(p.ating)) + fbK("Média diária · ranking", fbN(p.media, 1), p.pos ? p.pos + "º de " + p.n : "—") + '</div>' : '<div class="fb-ind">Sem resultado do Hunter no mês anterior.</div>') + '</div>' +
+    '<div class="fb-c"><h3>Mês atual · ' + h.mes.split("-").reverse().join("/") + '<small>' + h.dec + ' de ' + h.tot + ' dias úteis</small></h3><div class="fb-g g3">' + fbK("Realizado / esperado", fbN(c.real) + ' <i>/ ' + fbE(c.esp) + '</i>', "meta do mês " + fbN(c.meta), fbBand(c.atingEsp), c.atingEsp) + fbK("Ating. esperado · meta", fbP(c.atingEsp), fbP(c.atingMeta) + " da meta mensal · GAP " + fbS(c.gap, 1), fbBand(c.atingEsp)) + fbK("Projeção de fechamento", fbN(c.proj), "média " + fbN(c.media, 1) + "/dia · " + (c.pos ? c.pos + "º de " + c.n : "—")) + '</div>' +
+    '<table class="fb-tb" style="margin-top:8px"><tr><td>Necessário para a meta</td><td>' + fbN(c.nec) + (c.necDia != null ? " · " + fbN(c.necDia, 1) + "/dia em " + h.rest + " dia(s)" : "") + '</td></tr><tr><td>Mês anterior no mesmo ponto (' + (h.eq ? h.eq.dias + " dias úteis, até " + h.eq.ate.split("-").reverse().join("/") : "—") + ')</td><td>' + (h.eq ? fbN(h.eq.real) + ' → ' + fbN(c.real) + ' <span class="fb-pl ' + (h.eq.evol == null ? "n" : h.eq.evol >= 0 ? "g" : "r") + '">' + fbSP(h.eq.evol) + '</span>' : '<span class="fb-ind">indisponível (sem datas de matrícula)</span>') + '</td></tr></table></div></div>' +
+    '<div class="fb-ind" style="margin-top:8px">Números do próprio Performance Hunter (primeiro vendedor, conversão e demais regras já existentes), leitura somente. Cadastro vinculado: ' + sel + '</div>';
+}
+function fbDraftNovo(o) { var d = o.diag; FB.draft = { acoes: "", percAcoes: "", percAceites: "", cls: "", pos: d.pos.slice(), aten: d.aten.slice(), dir: d.dir.slice(), comb: [{ texto: "", prazo: "" }], prazo: "", proximo: "", percComp: [], texto: "", periodo: "" }; }
+function fbLista(k, rot, cls) { var L = FB.draft[k]; return '<div class="fb-sec ' + cls + '"><span class="fb-lb">' + rot + '</span><div class="fb-li">' + L.map(function (x, i) { return '<div class="fb-it"><textarea data-fbl="' + k + '" data-i="' + i + '" rows="2">' + esc(x) + '</textarea><button data-fbrm="' + k + '" data-i="' + i + '" title="Excluir">✕</button></div>'; }).join("") + '<button class="fb-mini" data-fbadd="' + k + '" style="align-self:flex-start">＋ adicionar</button></div></div>'; }
+function fbAbaFeedback(o) {
+  if (!FB.draft) fbDraftNovo(o); var d = FB.draft, ini = fbKey(o.per.mes.ini), P = FB.perc.filter(function (p) { return String(p.criado_em).slice(0, 10) >= ini; });
+  var pend = FB.comb.filter(function (x) { return x.status !== "concluido"; });
+  return '<div class="fb-g g3" style="align-items:start"><div class="fb-c"><h3>Ações comerciais</h3><span class="fb-lb">Quantidade de ações realizadas no período</span><input type="number" min="0" class="fb-in" data-fbf="acoes" value="' + esc(d.acoes) + '"><span class="fb-lb">Percepção sobre as ações realizadas</span><textarea class="fb-ta" rows="3" data-fbf="percAcoes">' + esc(d.percAcoes) + '</textarea>' +
+    '<h3 style="margin-top:14px">Percepção sobre aceites de contrato</h3><div class="fb-ind" style="margin-bottom:4px">' + o.aceites + ' aceite(s) pendente(s) no mês · senso de urgência, acompanhamento, cobrança, organização, processos</div><textarea class="fb-ta" rows="3" data-fbf="percAceites">' + esc(d.percAceites) + '</textarea>' +
+    '<h3 style="margin-top:14px">Percepções do período<small>' + P.length + ' registro(s) · privadas</small></h3>' + (P.map(function (p) { return '<div class="fb-pc ' + (p.tipo || "neutra") + '" style="margin-bottom:6px"><div class="d">' + new Date(p.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '<label style="margin-left:auto;font-weight:700"><input type="checkbox" data-fbpc="' + p.id + '"' + (d.percComp.some(function (x) { return x.id === p.id; }) ? " checked" : "") + '> usar no feedback</label></div>' + (p.situacao ? '<b>' + esc(p.situacao) + '</b><br>' : '') + esc(p.percepcao) + '</div>'; }).join("") || '<div class="fb-ind">Nenhuma percepção registrada neste mês.</div>') +
+    '<details style="margin-top:12px"><summary class="fb-lb" style="cursor:pointer">Avaliação gerencial (interna)</summary><div class="fb-cls" style="margin-top:6px">' + [["", "Sem classificação"], ["caminho", "No caminho certo"], ["rota", "Correção de rota"]].map(function (x) { return '<label><input type="radio" name="fbcls" value="' + x[0] + '"' + (d.cls === x[0] ? " checked" : "") + '>' + x[1] + '</label>'; }).join("") + '</div><div class="fb-ind" style="margin-top:4px">Não aparece no feedback enviado ao consultor.</div></details></div>' +
+    '<div class="fb-c">' + fbLista("pos", "Pontos positivos", "fb-pos") + '<div style="height:10px"></div>' + fbLista("aten", "Pontos de atenção / oportunidades de evolução", "fb-ate") + '<div style="height:10px"></div>' + fbLista("dir", "Direcionamentos", "fb-dir") + '<div class="fb-ind" style="margin-top:6px">Sugestões geradas a partir dos números. Edite, complete ou exclua — nada é enviado sem a sua revisão.</div></div>' +
+    '<div class="fb-c"><h3>Combinados e prazos</h3>' + d.comb.map(function (c, i) { return '<div class="fb-it" style="margin-bottom:6px"><textarea rows="2" data-fbcb="texto" data-i="' + i + '" placeholder="Compromisso alinhado">' + esc(c.texto) + '</textarea><input type="date" class="fb-in" style="width:140px" data-fbcb="prazo" data-i="' + i + '" value="' + esc(c.prazo) + '" title="Prazo"><button data-fbcbrm="' + i + '">✕</button></div>'; }).join("") + '<button class="fb-mini" id="fb-cbadd">＋ combinado</button>' +
+    '<div class="fb-g g2" style="margin-top:8px"><div><span class="fb-lb">Prazo</span><input type="date" class="fb-in" data-fbf="prazo" value="' + esc(d.prazo) + '"></div><div><span class="fb-lb">Próximo acompanhamento</span><input type="date" class="fb-in" data-fbf="proximo" value="' + esc(d.proximo) + '"></div></div>' +
+    '<h3 style="margin-top:14px">Combinados anteriores<small>' + pend.length + ' em aberto</small></h3>' + (FB.comb.slice(0, 12).map(fbCombLinha).join("") || '<div class="fb-ind">Nenhum combinado anterior.</div>') + '</div></div>' +
+    '<div class="fb-c" style="margin-top:12px"><h3>Feedback para o consultor<small>versão compartilhável · revise antes de enviar</small></h3><div class="fb-acts" style="margin:0 0 8px"><button class="fb-mini gd" id="fb-ger">⚙ Gerar feedback</button><button class="fb-mini" id="fb-cpf">📋 Copiar feedback completo</button><button class="fb-mini" id="fb-cpd">📋 Copiar direcionamentos</button><button class="fb-mini gd" id="fb-sal">💾 Salvar feedback</button></div><textarea class="fb-out" id="fb-out" placeholder="Clique em Gerar feedback. Depois edite o texto à vontade.">' + esc(d.texto) + '</textarea></div>';
+}
+function fbCombLinha(x) { var venc = x.status !== "concluido" && x.prazo && x.prazo < fbKey(PF().TODAY); return '<div class="fb-cb' + (venc ? " venc" : "") + '"><span>' + (x.tipo === "direcionamento" ? "➜ " : "◻ ") + esc(x.texto) + '<br><small style="color:#7A7092">' + new Date(x.criado_em).toLocaleDateString("pt-BR") + '</small></span><span class="pz">' + (x.prazo ? (venc ? "⏰ " : "") + x.prazo.split("-").reverse().join("/") : "sem prazo") + '</span><select data-fbst="' + x.id + '">' + [["pendente", "Pendente"], ["andamento", "Em andamento"], ["concluido", "Concluído"]].map(function (s) { return '<option value="' + s[0] + '"' + (x.status === s[0] ? " selected" : "") + '>' + s[1] + '</option>'; }).join("") + '</select><span></span></div>'; }
+function fbAbaHist(o) {
+  var H = FB.hist;
+  var ev = H.slice().reverse().map(function (h) { var i = h.indicadores || {}; return '<tr><td>' + new Date(h.criado_em).toLocaleDateString("pt-BR") + '</td><td>' + fbN(i.mesReal) + " / " + fbN(i.mesEsp, 1) + '</td><td>' + fbP(i.mesAting) + '</td><td>' + fbN(i.vel, 1) + '</td><td>' + esc(i.tend || "—") + '</td><td>' + fbN(i.hunterReal) + '</td><td>' + fbN(i.midias) + '</td><td>' + ({ caminho: "No caminho certo", rota: "Correção de rota" }[h.classificacao] || "—") + '</td></tr>'; }).join("");
+  return '<div class="fb-g g2" style="align-items:start"><div class="fb-c"><h3>Feedbacks salvos<small>' + H.length + '</small></h3>' + (ev ? '<div style="overflow:auto;margin-bottom:10px"><table class="fb-tb"><thead><tr><th>Data</th><th>Mês</th><th>Ating.</th><th>Vel.</th><th>Tendência</th><th>Hunter</th><th>Mídias</th><th>Interna</th></tr></thead><tbody>' + ev + '</tbody></table></div>' : '') +
+    (H.map(function (h) { return '<details class="fb-hist"><summary>' + new Date(h.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + ' <span class="fb-pl n">' + esc(h.periodo || "") + '</span><span style="margin-left:auto" class="fb-mini" data-fbcp="' + h.id + '">📋 Copiar</span></summary><pre>' + esc(h.texto_compartilhavel || "") + '</pre></details>'; }).join("") || '<div class="fb-ind">Nenhum feedback salvo ainda.</div>') + '</div>' +
+    '<div class="fb-c"><h3>Percepções registradas<small>privadas</small></h3>' + (FB.perc.map(function (p) { return '<div class="fb-pc ' + (p.tipo || "neutra") + '" style="margin-bottom:6px"><div class="d">' + new Date(p.criado_em).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) + ' · ' + ({ positiva: "positiva", neutra: "neutra", atencao: "ponto de atenção" }[p.tipo] || "") + '<button class="fb-mini rd" style="margin-left:auto" data-fbpd="' + p.id + '">Excluir</button></div>' + (p.situacao ? '<b>' + esc(p.situacao) + '</b><br>' : '') + esc(p.percepcao) + '</div>'; }).join("") || '<div class="fb-ind">Nenhuma percepção.</div>') +
+    '<h3 style="margin-top:14px">Todos os combinados</h3>' + (FB.comb.map(fbCombLinha).join("") || '<div class="fb-ind">Nenhum.</div>') + '</div></div>';
+}
+function fbCopiar(t, ok) { if (!t) return aviso("Nada para copiar. Gere o feedback primeiro.", true); var done = function () { aviso(ok); }; try { navigator.clipboard.writeText(t).then(done, function () { fbCopiaFb(t); done(); }); } catch (e) { fbCopiaFb(t); done(); } }
+function fbCopiaFb(t) { var a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch (e) { } a.remove(); }
+function fbPercModal() {
+  var cs = fbCons(), p = document.createElement("div"); p.className = "fb-pop";
+  p.innerHTML = '<div><h3 style="margin:0 0 8px;font:900 15px var(--display,Montserrat,system-ui);color:#3B1580">＋ Registro de percepção <small style="color:#8A80A3;font-weight:700">privado</small></h3><span class="fb-lb">Consultor</span><select class="fb-in" id="pc-c">' + cs.map(function (c) { return '<option' + (c === FB.cons ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select><span class="fb-lb">Situação observada</span><input class="fb-in" id="pc-s" maxlength="200" placeholder="Ex.: cobrança de aceites da manhã"><span class="fb-lb">Minha percepção</span><textarea class="fb-ta" id="pc-p" rows="4"></textarea><span class="fb-lb">Classificação (opcional)</span><div class="fb-cls">' + [["positiva", "Positiva"], ["neutra", "Neutra"], ["atencao", "Ponto de atenção"]].map(function (x) { return '<label><input type="radio" name="pct" value="' + x[0] + '"' + (x[0] === "neutra" ? " checked" : "") + '>' + x[1] + '</label>'; }).join("") + '</div><div class="fb-acts"><button class="fb-mini gd" id="pc-ok">Salvar</button><button class="fb-mini" id="pc-x">Cancelar</button></div></div>';
+  document.body.appendChild(p); var fx = function () { p.remove(); }; p.querySelector("#pc-x").onclick = fx; p.onclick = function (e) { if (e.target === p) fx(); };
+  p.querySelector("#pc-ok").onclick = async function () { var c = p.querySelector("#pc-c").value, t = p.querySelector("#pc-p").value.trim(); if (!t) return aviso("Escreva a percepção.", true);
+    try { await FBDB.insere("pace_fb_percepcoes", { consultor: c, situacao: p.querySelector("#pc-s").value.trim() || null, percepcao: t, tipo: (p.querySelector('input[name="pct"]:checked') || {}).value || "neutra" }); fx(); aviso("Percepção registrada."); if (c === FB.cons) { FB.perc = await FBDB.lista("pace_fb_percepcoes", c); fbRender(); } } catch (e) { aviso(errMsg(e), true); } };
+}
+async function fbCarregar(forcar) {
+  if (!FB.cons) return fbRender(); FB.carregando = true; fbRender();
+  try {
+    if (forcar) { try { await recarregar(); } catch (e) { } }
+    FB.X = {}; FB_ADM = null;
+    if (forcar || !FB.hunter && !FB.hunterErr) await fbHunterCarregar();
+    try { FB.mapa = await FBDB.mapa(); } catch (e) { }
+    FB.data = fbMontar(FB.cons, FB.D || PF().TODAY); FB.at = new Date();
+    var r = await Promise.all([FBDB.lista("pace_fb_percepcoes", FB.cons), FBDB.lista("pace_fb_combinados", FB.cons), FBDB.lista("pace_fb_feedbacks", FB.cons)]); FB.perc = r[0]; FB.comb = r[1]; FB.hist = r[2];
+  } catch (e) { aviso("Feedbacks: " + errMsg(e), true); }
+  FB.carregando = false; FB.draft = null; fbRender();
+}
+async function fbSalvar() {
+  var o = FB.data, d = FB.draft; if (!o || !d) return; var txt = (document.getElementById("fb-out") || {}).value || d.texto; if (!txt) return aviso("Gere e revise o feedback antes de salvar.", true);
+  var m = o.per.mes, h = o.hun, ind = { data: fbKey(o.D), mesReal: m.real, mesEsp: m.esp, mesMeta: m.meta, mesAting: m.ating, gap: m.gap, vel: m.vel, velNec: m.velNec, velTime: m.mediaTime, rank: m.pos, semReal: o.per.semana.real, semEsp: o.per.semana.esp, cicloReal: o.per.ciclo.real, cicloEsp: o.per.ciclo.esp,
+    tend: o.tend.nome, tendDv: o.tend.dv, semanas: o.sem.map(function (s) { return { ini: fbKey(s.ini), real: s.real, esp: s.esp, vel: s.vel, dec: s.dec, ph: s.ph, mid: s.mid }; }), hunterReal: h && h.cur ? h.cur.real : null, hunterMeta: h && h.cur ? h.cur.meta : null, hunterAtingEsp: h && h.cur ? h.cur.atingEsp : null, hunterAnt: h && h.prev ? h.prev.real : null, midias: o.mid.mes.mid, midiasRep: o.mid.mes.rep, aceites: o.aceites };
+  try {
+    var fb = await FBDB.insere("pace_fb_feedbacks", { consultor: o.c, gestor: typeof GESTOR !== "undefined" ? GESTOR : "Bruno", data_ref: fbKey(o.D), periodo: "01/" + ("0" + (o.D.getMonth() + 1)).slice(-2) + " a " + fbDm(o.D), ciclo: o.ciclo, indicadores: ind, diagnostico: { pos: d.pos.filter(Boolean), aten: d.aten.filter(Boolean), dir: d.dir.filter(Boolean) },
+      manual: { acoes: d.acoes === "" ? null : +d.acoes, percAcoes: d.percAcoes, percAceites: d.percAceites, percepcoesUsadas: d.percComp.map(function (x) { return x.id; }) }, classificacao: d.cls || null, prazo: d.prazo || null, proximo: d.proximo || null, texto_compartilhavel: txt, texto_direcionamentos: fbTextoDir(o, d, false) });
+    for (var i = 0; i < d.dir.length; i++) if (d.dir[i]) await FBDB.insere("pace_fb_combinados", { consultor: o.c, feedback_id: fb.id, tipo: "direcionamento", texto: d.dir[i], prazo: d.prazo || null, status: "pendente" });
+    for (var j = 0; j < d.comb.length; j++) if (d.comb[j].texto) await FBDB.insere("pace_fb_combinados", { consultor: o.c, feedback_id: fb.id, tipo: "combinado", texto: d.comb[j].texto, prazo: d.comb[j].prazo || d.prazo || null, status: "pendente" });
+    aviso("Feedback salvo no histórico de " + o.c + "."); var r = await Promise.all([FBDB.lista("pace_fb_combinados", o.c), FBDB.lista("pace_fb_feedbacks", o.c)]); FB.comb = r[0]; FB.hist = r[1]; FB.tab = "hist"; FB.draft = null; fbRender();
+  } catch (e) { aviso(errMsg(e), true); }
+}
+function fbLigar(v) {
+  var q = function (s) { return v.querySelector(s); }, all = function (s) { return Array.prototype.slice.call(v.querySelectorAll(s)); };
+  q("#fb-x").onclick = fbFechar; q("#fb-c").onchange = function () { FB.cons = this.value; FB.data = null; FB.draft = null; fbCarregar(false); };
+  q("#fb-d").onchange = function () { var x = fbPdt(this.value); if (x) { FB.D = fbD0(x); FB.X = {}; fbCarregar(false); } };
+  q("#fb-at").onclick = function () { fbCarregar(true); }; q("#fb-np").onclick = fbPercModal; q("#fb-nf").onclick = function () { if (FB.data) { fbDraftNovo(FB.data); FB.tab = "feedback"; fbRender(); } else aviso("Selecione o consultor.", true); };
+  all("[data-fbt]").forEach(function (b) { b.onclick = function () { FB.tab = b.getAttribute("data-fbt"); fbRender(); }; });
+  var mp = q("#fb-map"); if (mp) mp.onchange = async function () { FB.mapa[FB.cons] = this.value || undefined; if (!this.value) delete FB.mapa[FB.cons]; try { await FBDB.salvaMapa(FB.mapa); } catch (e) { aviso(errMsg(e), true); } FB.data = fbMontar(FB.cons, FB.D || PF().TODAY); fbRender(); };
+  var d = FB.draft; if (!d) return;
+  all("[data-fbf]").forEach(function (e) { e.oninput = function () { d[e.getAttribute("data-fbf")] = e.value; }; });
+  all("[data-fbl]").forEach(function (e) { e.oninput = function () { d[e.getAttribute("data-fbl")][+e.getAttribute("data-i")] = e.value; }; });
+  all("[data-fbrm]").forEach(function (b) { b.onclick = function () { d[b.getAttribute("data-fbrm")].splice(+b.getAttribute("data-i"), 1); fbRender(); }; });
+  all("[data-fbadd]").forEach(function (b) { b.onclick = function () { d[b.getAttribute("data-fbadd")].push(""); fbRender(); }; });
+  all("[data-fbcb]").forEach(function (e) { e.oninput = function () { d.comb[+e.getAttribute("data-i")][e.getAttribute("data-fbcb")] = e.value; }; });
+  all("[data-fbcbrm]").forEach(function (b) { b.onclick = function () { d.comb.splice(+b.getAttribute("data-fbcbrm"), 1); if (!d.comb.length) d.comb.push({ texto: "", prazo: "" }); fbRender(); }; });
+  var ca = q("#fb-cbadd"); if (ca) ca.onclick = function () { d.comb.push({ texto: "", prazo: "" }); fbRender(); };
+  all('input[name="fbcls"]').forEach(function (e) { e.onchange = function () { d.cls = e.value; }; });
+  all("[data-fbpc]").forEach(function (e) { e.onchange = function () { var id = e.getAttribute("data-fbpc"), p = FB.perc.filter(function (x) { return x.id === id; })[0]; d.percComp = d.percComp.filter(function (x) { return x.id !== id; }); if (e.checked && p) d.percComp.push({ id: id, t: p.percepcao }); }; });
+  all("[data-fbst]").forEach(function (s) { s.onchange = async function () { try { await FBDB.altera("pace_fb_combinados", s.getAttribute("data-fbst"), { status: s.value, atualizado_em: new Date().toISOString() }); FB.comb.forEach(function (x) { if (x.id === s.getAttribute("data-fbst")) x.status = s.value; }); aviso("Status atualizado."); fbRender(); } catch (e) { aviso(errMsg(e), true); } }; });
+  all("[data-fbpd]").forEach(function (b) { b.onclick = async function () { if (!confirm("Excluir esta percepção?")) return; try { await FBDB.apaga("pace_fb_percepcoes", b.getAttribute("data-fbpd")); FB.perc = FB.perc.filter(function (x) { return x.id !== b.getAttribute("data-fbpd"); }); fbRender(); } catch (e) { aviso(errMsg(e), true); } }; });
+  all("[data-fbcp]").forEach(function (b) { b.onclick = function (ev) { ev.preventDefault(); var h = FB.hist.filter(function (x) { return x.id === b.getAttribute("data-fbcp"); })[0]; fbCopiar(h && h.texto_compartilhavel, "Feedback copiado."); }; });
+  var out = q("#fb-out"); if (out) out.oninput = function () { d.texto = out.value; };
+  var g = q("#fb-ger"); if (g) g.onclick = function () { var p = d.percComp.map(function (x) { return x.t; }); d.texto = fbTexto(FB.data, Object.assign({}, d, { percComp: p })); fbRender(); aviso("Feedback gerado. Revise o texto antes de copiar ou salvar."); };
+  var cf = q("#fb-cpf"); if (cf) cf.onclick = function () { fbCopiar((q("#fb-out") || {}).value, "Feedback copiado · pronto para WhatsApp e Elofy."); };
+  var cd = q("#fb-cpd"); if (cd) cd.onclick = function () { fbCopiar(fbTextoDir(FB.data, d, false), "Direcionamentos copiados."); };
+  var sv = q("#fb-sal"); if (sv) sv.onclick = fbSalvar;
+}
+function fbFechar() { var v = document.querySelector(".fb-veu"); if (v) v.remove(); document.documentElement.style.overflow = ""; }
+async function abrirFeedbacks() {
+  if (!(await fbDono())) return aviso(FB.semSql ? "Rode o SQL da Central de Feedbacks no Supabase para liberar o acesso." : "Acesso exclusivo do Bruno.", true);
+  fbCss(); if (document.querySelector(".fb-veu")) return; var v = document.createElement("div"); v.className = "fb-veu"; document.body.appendChild(v); document.documentElement.style.overflow = "hidden";
+  FB.D = FB.D || PF().TODAY; FB.X = {}; FB_ADM = null; fbRender(); if (FB.cons) fbCarregar(false);
+}
+(function () { var t = null, poe = async function () { t = null; var nav = document.querySelector(".ptabs"); if (!nav || nav.querySelector("[data-fb]")) return; if (!(await fbDono()) && !FB.semSql) return; if (nav.querySelector("[data-fb]")) return;
+    var b = document.createElement("button"); b.type = "button"; b.setAttribute("data-fb", "1"); b.className = "vt3"; b.textContent = "📝 Feedbacks"; b.onclick = function (e) { e.preventDefault(); e.stopPropagation(); abrirFeedbacks(); }; nav.appendChild(b); };
+  new MutationObserver(function () { if (!t) t = setTimeout(poe, 80); }).observe(document.documentElement, { childList: true, subtree: true }); })();
 
 /* ---------- início ---------- */
 (async function(){
