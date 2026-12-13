@@ -4382,12 +4382,12 @@ function fbX(per, dk) {
 function fbPk(c) { var L = PF().CFG.consultores || {}; return (L.grad || []).indexOf(c) >= 0 ? "grad" : (L.pos || []).indexOf(c) >= 0 ? "pos" : (L.prof || []).indexOf(c) >= 0 ? "prof" : "grad"; }
 function fbPkKey(pk) { return pk === "pos" ? "pp" : pk === "prof" ? "pf" : "pg"; }
 function fbCons() { var L = PF().CFG.consultores || {}, a = []; ["grad", "pos", "prof"].forEach(function (k) { (L[k] || []).forEach(function (c) { if (!/^unidade$/i.test(c) && a.indexOf(c) < 0) a.push(c); }); }); return a.sort(function (x, y) { return x.localeCompare(y, "pt-BR"); }); }
-function fbFim(per, Rg0, D) { if (per === "dia") return D; if (per === "semana") return fbAdd(Rg0, 4); if (per === "mes") return new Date(D.getFullYear(), D.getMonth() + 1, 0); return new Date(D.getFullYear(), D.getMonth() + 1, 0); }
+function fbFim(per, Rg0, D) { if (per === "dia") return D; if (per === "semana") return fbAdd(Rg0, 4); if (per === "mes") return fbFech(D); return new Date(D.getFullYear(), D.getMonth() + 1, 0); }
 function fbLinha(rows, c) { return rows.filter(function (r) { return r.c === c; })[0] || { c: c, t: 0, h: 0, m: 0, mt: 0, mh: 0, mm: 0, prodT: 0 }; }
 function fbPer(c, per, D) {
   var pk = fbPk(c), X = fbX(per, fbKey(D)), P = X[fbPkKey(pk)] || { rows: [] }, me = fbLinha(P.rows, c), adm = fbAdm(c);
   var Rg0 = X.Rg[0], ini = adm && adm > Rg0 ? adm : Rg0, fim = fbFim(per, Rg0, D);
-  var dec = per === "dia" ? fbBiz(c, D, D) : fbBiz(c, ini, D), tot = per === "dia" ? fbBiz(c, D, D) : fbBiz(c, ini, fim), rest = per === "dia" ? 0 : fbBiz(c, fbAdd(D, 1), fim);
+  var dec = per === "dia" ? fbBiz(c, D, D) : fbBiz(c, ini, D < fim ? D : fim), tot = per === "dia" ? fbBiz(c, D, D) : fbBiz(c, ini, fim), rest = per === "dia" ? 0 : fbBiz(c, fbAdd(D, 1), fim);
   var meta = me.mt > 0 ? me.mt : null, esp = null, cheia = !!(me.mImp || me.mInd);
   /* metas da Gestão de Metas valem para o período inteiro; meta diária da configuração já vem proporcional aos dias até hoje */
   if (meta != null && !cheia && per !== "dia") { var dia = X.biz ? meta / X.biz : null; esp = dia != null ? dia * dec : null; meta = dia != null ? dia * tot : null; if (per === "ciclo") rest = fbBiz(c, fbAdd(D, 1), fbFim("mes", Rg0, D)); }
@@ -4417,7 +4417,7 @@ function fbMid(c, per, D) {
 /* ---------- evolução semana a semana (dias úteis efetivos, períodos equivalentes pela velocidade/dia) ---------- */
 function fbSemanas(c, D) {
   /* semanas DENTRO do mês: mesma base do mês (matrículas válidas do mês, Hunter + Mídia do produto), recortadas no 1º dia do mês */
-  var X = fbX("mes", fbKey(D)), pn = FB_PKN[fbPk(c)], m0 = new Date(D.getFullYear(), D.getMonth(), 1), mF = new Date(D.getFullYear(), D.getMonth() + 1, 0), mm = fbPer(c, "mes", D), dia = mm.meta != null && mm.tot ? mm.meta / mm.tot : null;
+  var X = fbX("mes", fbKey(D)), pn = FB_PKN[fbPk(c)], m0 = new Date(D.getFullYear(), D.getMonth(), 1), mF = fbFech(D), mm = fbPer(c, "mes", D), dia = mm.meta != null && mm.tot ? mm.meta / mm.tot : null;
   var R = X.R.filter(function (r) { return r.valid && r.prod === pn && (r.canal === "Hunter" || r.canal === "Mídia") && r.pay && fbD0(r.pay) >= m0 && fbD0(r.pay) <= D; });
   var team = fbTeam(c).filter(function (k) { return k !== c; }), w0 = m0.getDay(), mon = fbAdd(m0, -(w0 === 0 ? 6 : w0 - 1)), out = [];
   for (; mon <= D; mon = fbAdd(mon, 7)) {
@@ -4460,8 +4460,8 @@ function fbHunter(c, D) {
   var rank = function (comp) { return lin(comp).filter(function (r) { return r.meta_total > 0; }).sort(function (a, b) { return b.realizado_valido / b.meta_total - a.realizado_valido / a.meta_total || b.realizado_valido - a.realizado_valido; }); };
   var um = function (comp) { return lin(comp).filter(function (r) { return r.consultor_id === id; })[0] || null; };
   var A = um(ca), B = um(cp), rA = rank(ca), rB = rank(cp), adm = fbAdm(c);
-  var i0 = new Date(D.getFullYear(), D.getMonth(), 1), ini = adm && adm > i0 ? adm : i0, fim = new Date(D.getFullYear(), D.getMonth() + 1, 0);
-  var dec = fbBiz(c, ini, D), tot = fbBiz(c, ini, fim), rest = fbBiz(c, fbAdd(D, 1), fim), pIni = new Date(pv), pFim = new Date(D.getFullYear(), D.getMonth(), 0), pTot = PF().bizCount(pIni, pFim);
+  var i0 = new Date(D.getFullYear(), D.getMonth(), 1), ini = adm && adm > i0 ? adm : i0, fim = fbFech(D);
+  var dec = fbBiz(c, ini, D < fim ? D : fim), tot = fbBiz(c, ini, fim), rest = fbBiz(c, fbAdd(D, 1), fim), pIni = new Date(pv), pFim = new Date(D.getFullYear(), D.getMonth(), 0), pTot = PF().bizCount(pIni, pFim);
   var cur = { meta: A && A.meta_total > 0 ? A.meta_total : null, real: A ? A.realizado_valido || 0 : 0 };
   cur.esp = cur.meta != null && tot ? cur.meta * dec / tot : null; cur.atingMeta = fbDiv(cur.real, cur.meta); cur.atingEsp = fbDiv(cur.real, cur.esp); cur.gap = cur.esp != null ? cur.real - cur.esp : null;
   cur.media = dec ? cur.real / dec : null; cur.proj = cur.media != null ? Math.round(cur.media * tot) : null; cur.nec = cur.meta != null ? Math.max(0, cur.meta - cur.real) : null; cur.necDia = cur.nec != null && rest ? cur.nec / rest : null;
@@ -4628,7 +4628,9 @@ var FB_EXPL = {
   perc: "Percepções privadas do gestor. Só entram no feedback as marcadas para uso.",
   comb: "Combinados e direcionamentos registrados nos feedbacks. Vencido = prazo passou e não está concluído."
 };
-function fbCfg() { if (FB._cfg) return FB._cfg; var c = (FB.mapa && FB.mapa.__cfg) || {}; return FB._cfg = { lim: Object.assign({}, FB_LIM0, c.lim || {}), ini: Object.assign({}, c.ini || {}), off: Object.assign({}, c.off || {}) }; }
+var FB_FECH0 = { "2026-12": "2026-12-18" }; /* fechamento do mês informado pelo gestor; editável em Critérios */
+function fbCfg() { if (FB._cfg) return FB._cfg; var c = (FB.mapa && FB.mapa.__cfg) || {}; return FB._cfg = { lim: Object.assign({}, FB_LIM0, c.lim || {}), ini: Object.assign({}, c.ini || {}), off: Object.assign({}, c.off || {}), fech: Object.assign({}, FB_FECH0, c.fech || {}) }; }
+function fbFech(D) { var k = fbKey(D).slice(0, 7), s = fbCfg().fech[k], d = s ? fbPdt(s) : null; return d && d.getMonth() === D.getMonth() ? d : new Date(D.getFullYear(), D.getMonth() + 1, 0); }
 function fbBand(p) { var L = fbCfg().lim; return p == null || !isFinite(p) ? "n" : p >= L.verde ? "g" : p >= L.amarelo ? "y" : "r"; }
 function fbAdm(c) { var s = fbCfg().ini[c]; return s ? fbPdt(s) : null; }
 function fbOffSet(c) { var o = {}; (fbCfg().off[c] || []).forEach(function (k) { o[k] = 1; }); return o; }
@@ -4725,7 +4727,7 @@ function fbMods(c, D, S) {
 /* ---------- Hunter × time e evolução mensal ---------- */
 function fbHunterTime(c, D, h) {
   if (!h || !h.cur || !FB.hunter) return; var ca = h.mes, id = h.id, L = FB.hunter.rk.filter(function (r) { return String(r.competencia).slice(0, 7) === ca && r.consultor_id !== id && r.meta_total > 0; });
-  var i0 = new Date(D.getFullYear(), D.getMonth(), 1), fim = new Date(D.getFullYear(), D.getMonth() + 1, 0), dec = PF().bizCount(i0, D), tot = PF().bizCount(i0, fim);
+  var i0 = new Date(D.getFullYear(), D.getMonth(), 1), fim = fbFech(D), dec = PF().bizCount(i0, D < fim ? D : fim), tot = PF().bizCount(i0, fim);
   h.cur.mediaTime = fbMedia(L.map(function (r) { return r.realizado_valido; })); h.cur.atingTime = fbMedia(L.map(function (r) { return r.realizado_valido / r.meta_total; }));
   h.cur.velTime = h.cur.mediaTime != null && dec ? h.cur.mediaTime / dec : null; h.cur.difTime = h.cur.atingTime && h.cur.atingMeta != null ? (h.cur.atingMeta - h.cur.atingTime) / h.cur.atingTime : null;
   h.meses = [3, 2, 1, 0].map(function (k) { var d = new Date(D.getFullYear(), D.getMonth() - k, 1), comp = fbKey(d).slice(0, 7), r = FB.hunter.rk.filter(function (x) { return x.consultor_id === id && String(x.competencia).slice(0, 7) === comp; })[0]; return { comp: comp, real: r ? r.realizado_valido : null, meta: r && r.meta_total > 0 ? r.meta_total : null, ating: r && r.meta_total > 0 ? r.realizado_valido / r.meta_total : null, atual: k === 0 }; }).filter(function (x) { return x.real != null || x.meta != null; });
@@ -4806,7 +4808,7 @@ function fbDiag(o) {
   /* resumo executivo */
   var R = [];
   R.push("Atingimento do mês: " + (m.ating != null ? fbP(m.ating) + " do esperado até hoje" + (m.atingMeta != null ? " (" + fbP(m.atingMeta) + " da meta integral)" : "") : "sem meta no período") + " · velocidade " + fbDifTxt(m.difTime) + ".");
-  R.push("Hunter: " + (h && h.cur ? (fbHunTxt(h) || "").toLowerCase().replace(" para a meta hunter", " para a meta") : "indisponível") + " · Mídias: " + md.mid + " (" + fbDifTxt(md.difTime) + ") · Regularização: " + (rg.dif != null ? fbDifTxt(rg.dif, "mais lenta", "mais rápida") : "sem histórico suficiente") + ".");
+  R.push("Hunter: " + (h && h.cur ? (fbHunTxt(h) || "").toLowerCase().replace(/^hunter: /, "") : "indisponível") + " · Mídias: " + md.mid + " (" + fbDifTxt(md.difTime) + ") · Regularização: " + (rg.dif != null ? fbDifTxt(rg.dif, "mais lenta", "mais rápida") : "sem histórico suficiente") + ".");
   R.push("Evolução: " + t.nome.toLowerCase() + " · perfil: " + o.perfil.nome.toLowerCase() + (mo.melhor ? " · melhor modalidade: " + mo.melhor : "") + (ct.pct != null ? " · contribuição de " + fbP(ct.pct) + " da unidade" : "") + ".");
   var foco = PR.length ? PR[0] : A.length ? A[0] : null; if (foco) R.push("Foco do 1:1: " + foco.replace(/^ATENÇÃO: /, "").replace(/\.$/, "") + ".");
   return { resumo: R, prio: PR, pos: P, aten: PR.concat(A), dir: Dr, gestor: G };
@@ -5014,6 +5016,7 @@ function fbCriterios() {
     '<div class="fb-lb">Velocidade × média do time</div><div class="fb-g g2">' + num("velAten", "Atenção até", 1) + num("velCrit", "Crítico até", 1) + '</div>' +
     '<div class="fb-lb">Mídias × média do time</div><div class="fb-g g2">' + num("midAten", "Crítico até", 1) + '</div>' +
     '<div class="fb-lb">Tempo de regularização × média do time</div><div class="fb-g g2">' + num("regAten", "Atenção a partir de", 1) + num("regCrit", "Crítico a partir de", 1) + '</div>' +
+    '<div class="fb-lb">Fechamento do mês ' + fbKey(FB.D || PF().TODAY).slice(5, 7) + '/' + fbKey(FB.D || PF().TODAY).slice(0, 4) + ' (todos os cálculos vão até esta data)</div><input type="date" class="fb-in" id="crt-fech" value="' + fbKey(fbFech(FB.D || PF().TODAY)) + '">' +
     '<div class="fb-lb">Horário de trabalho (para horas úteis)</div><div class="fb-g g2">' + num("hIni", "Início", 0) + num("hFim", "Fim", 0) + '</div>' +
     (c ? '<hr style="border:0;border-top:1px solid #EEE;margin:12px 0"><div class="fb-lb">' + esc(c) + ' · início na operação (opcional)</div><input type="date" class="fb-in" id="crt-ini" value="' + esc(cf.ini[c] || "") + '"><div class="fb-ind">Em branco = conta desde o início de cada período. A primeira matrícula não é usada como data de início.</div>' +
       '<div class="fb-lb" style="margin-top:8px">Folgas, férias e afastamentos (dias não trabalhados)</div><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><input type="date" class="fb-in" id="crt-a" style="width:150px"> até <input type="date" class="fb-in" id="crt-b" style="width:150px"><button class="fb-mini" id="crt-add">＋ adicionar</button></div><div id="crt-off" class="fb-cats">' + off.map(function (k) { return '<span>' + k.split("-").reverse().join("/") + ' <b data-crtrm="' + k + '" style="cursor:pointer">✕</b></span>'; }).join("") + '</div>' : '') +
@@ -5022,7 +5025,7 @@ function fbCriterios() {
   var lig = function () { Array.prototype.forEach.call(p.querySelectorAll("[data-crtrm]"), function (b) { b.onclick = function () { off = off.filter(function (x) { return x !== b.getAttribute("data-crtrm"); }); b.parentNode.remove(); }; }); }; lig();
   var ad = p.querySelector("#crt-add"); if (ad) ad.onclick = function () { var a = fbPdt(p.querySelector("#crt-a").value), b = fbPdt(p.querySelector("#crt-b").value) || a; if (!a) return aviso("Informe a data.", true); for (var d = a, n = 0; d <= b && n < 120; d = fbAdd(d, 1), n++) { var k = fbKey(d); if (PF().isBiz(d) && off.indexOf(k) < 0) off.push(k); } off.sort(); p.querySelector("#crt-off").innerHTML = off.map(function (k) { return '<span>' + k.split("-").reverse().join("/") + ' <b data-crtrm="' + k + '" style="cursor:pointer">✕</b></span>'; }).join(""); lig(); };
   p.querySelector("#crt-ok").onclick = async function () {
-    var m = Object.assign({}, FB.mapa), z = Object.assign({ lim: {}, ini: {}, off: {} }, m.__cfg || {}); z.lim = Object.assign({}, z.lim); z.ini = Object.assign({}, z.ini); z.off = Object.assign({}, z.off);
+    var m = Object.assign({}, FB.mapa), z = Object.assign({ lim: {}, ini: {}, off: {} }, m.__cfg || {}); z.lim = Object.assign({}, z.lim); z.ini = Object.assign({}, z.ini); z.off = Object.assign({}, z.off); z.fech = Object.assign({}, z.fech || {}); var fv = (p.querySelector("#crt-fech") || {}).value, fk = fbKey(FB.D || PF().TODAY).slice(0, 7); if (fv && fv.slice(0, 7) === fk) z.fech[fk] = fv;
     Array.prototype.forEach.call(p.querySelectorAll("[data-crt]"), function (e) { var v = parseFloat(e.value); if (isFinite(v)) z.lim[e.getAttribute("data-crt")] = e.getAttribute("data-pct") === "1" ? v / 100 : v; });
     if (c) { var iv = (p.querySelector("#crt-ini") || {}).value; if (iv) z.ini[c] = iv; else delete z.ini[c]; if (off.length) z.off[c] = off; else delete z.off[c]; }
     m.__cfg = z; try { await FBDB.salvaMapa(m); FB.mapa = m; FB._cfg = null; FB.X = {}; fx(); aviso("Critérios salvos."); if (FB.cons) { FB.data = fbMontar(FB.cons, FB.D || PF().TODAY); fbRender(); } } catch (e) { aviso(errMsg(e), true); } };
@@ -5101,7 +5104,7 @@ function fbRender() {
   var v = document.querySelector(".fb-veu"); if (!v) return; var o = FB.data, cs = fbCons(), f = o ? fbFoto(o.c) : "";
   var top = '<div class="fb-top"><div class="fb-r1"><div class="fb-tt">CENTRAL DE <b>FEEDBACKS</b></div><div class="fb-sel">' + (f ? '<img src="' + f + '" alt="">' : '<span class="ph"></span>') + '<select id="fb-c"><option value="">Selecione o consultor</option>' + cs.map(function (c) { return '<option' + (c === FB.cons ? " selected" : "") + '>' + esc(c) + '</option>'; }).join("") + '</select></div>' +
     '<input type="date" class="fb-dt" id="fb-d" value="' + fbKey(FB.D || PF().TODAY) + '" title="Data do feedback">' +
-    '<div class="fb-meta">' + (o ? '<span>Referência: <b>mês</b></span><span>Mês: <b>' + fbDm(o.per.mes.ini) + ' a ' + fbDm(o.D) + '</b></span><span>Dias úteis trabalhados no mês: <b>' + o.per.mes.dec + '</b></span>' : '') + (FB.at ? '<span>Atualizado: <b>' + FB.at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</b></span>' : '') + '</div>' +
+    '<div class="fb-meta">' + (o ? '<span>Mês: <b>' + fbDm(o.per.mes.ini) + ' a ' + fbDm(o.D) + '</b></span><span>Fechamento: <b>' + fbDm(o.per.mes.fim) + '</b></span><span>Dias úteis trabalhados no mês: <b>' + o.per.mes.dec + '</b></span>' : '') + (FB.at ? '<span>Atualizado: <b>' + FB.at.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + '</b></span>' : '') + '</div>' +
     '<button class="fb-bt" id="fb-at">↻ Atualizar</button><button class="fb-bt" id="fb-crt">Critérios</button><button class="fb-bt" id="fb-np">＋ Percepção</button><button class="fb-bt gd" id="fb-nf">Novo feedback</button><button class="fb-bt x" id="fb-x">✕</button></div>' +
     '<div class="fb-tabs">' + [["geral", "Visão geral"], ["evol", "Evolução"], ["pace", "PACE e velocidade"], ["hunter", "Performance Hunter"], ["midias", "Mídias"], ["pend", "Pendências"], ["uni", "Unidade e modalidades"], ["feedback", "Feedback"], ["hist", "Histórico"]].map(function (t) { return '<button data-fbt="' + t[0] + '" class="' + (FB.tab === t[0] ? "on" : "") + '">' + t[1] + '</button>'; }).join("") + '</div></div>';
   var body = !FB.cons ? '<div class="fb-c fb-vz">Selecione um consultor para carregar os indicadores do PACE, do Controle de Matrículas e do Performance Hunter.</div>' : FB.carregando || !o ? '<div class="fb-c fb-vz">Carregando indicadores…</div>' : fbAba(o);
