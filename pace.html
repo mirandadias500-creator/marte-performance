@@ -4426,8 +4426,9 @@ function fbSemanas(c, D) {
     var me = R.filter(function (r) { return r.c === c; }), real = me.length, h = me.filter(function (r) { return r.canal === "Hunter"; }).length, meta = row.mt > 0 ? row.mt : null, esp = null;
     if (meta != null && !(row.mImp || row.mInd)) { var dd = X.biz ? meta / X.biz : null; esp = dd != null ? dd * dec : null; meta = dd != null ? dd * tot : null; }
     else if (meta != null) { esp = totW ? meta * dec / totW : null; meta = totW ? meta * tot / totW : null; }
+    var vv = team.map(function (k) { var a3 = fbAdm(k), i3 = a3 && a3 > ini ? a3 : ini, d3 = i3 <= lim ? fbBiz(k, i3, lim) : 0; return d3 && d3 >= dec ? R.filter(function (r) { return r.c === k; }).length : null; }).filter(function (v) { return v != null; });
     var vt = team.map(function (k) { var a3 = fbAdm(k), i3 = a3 && a3 > ini ? a3 : ini, d3 = i3 <= lim ? fbBiz(k, i3, lim) : 0; return d3 ? R.filter(function (r) { return r.c === k; }).length / d3 : null; }).filter(function (v) { return v != null; });
-    out.push({ completa: D >= sex, ini: ini, fim: fim, atual: sun >= D, dec: dec, tot: tot, real: real, meta: meta, esp: esp, ating: fbDiv(real, esp), vel: dec ? real / dec : null, velEsp: esp != null && dec ? esp / dec : null, velTime: vt.length ? vt.reduce(function (x, y) { return x + y; }, 0) / vt.length : null, h: h, m: real - h, mid: real - h, ph: null });
+    out.push({ volTime: vt.length && dec ? vt.reduce(function (x, y) { return x + y; }, 0) / vt.length * dec : null, completa: D >= sex, /* time no mesmo nº de dias úteis do consultor */ ini: ini, fim: fim, atual: sun >= D, dec: dec, tot: tot, real: real, meta: meta, esp: esp, ating: fbDiv(real, esp), vel: dec ? real / dec : null, velEsp: esp != null && dec ? esp / dec : null, velTime: vt.length ? vt.reduce(function (x, y) { return x + y; }, 0) / vt.length : null, h: h, m: real - h, mid: real - h, ph: null });
   }
   return out;
 }
@@ -4646,7 +4647,9 @@ function fbHr(h) { if (h == null || !isFinite(h)) return "—"; if (h < 1) retur
 function fbClsNome(c) { return { g: "Positivo", y: "Atenção", r: "Crítico", n: "Neutro" }[c] || "Neutro"; }
 /* ---------- tendência (crescimento consistente, recuperação, estabilidade, oscilação, queda) ---------- */
 function fbTend(S) {
-  var L = S.filter(function (s) { return s.vel != null && s.dec > 0 && s.completa !== false; }), and = S.filter(function (s) { return s.completa === false; })[0] || null; if (L.length < 2) return { cls: "n", nome: "Sem base", txt: "Ainda não há duas semanas com dias trabalhados para comparar." };
+  var L = S.filter(function (s) { return s.vel != null && s.dec > 0 && s.completa !== false; }), and = S.filter(function (s) { return s.completa === false; })[0] || null; if (L.length < 2) { var w1 = L[0] || and; if (!w1 || w1.volTime == null) return { cls: "n", nome: "Sem base", txt: "Ainda não há duas semanas com dias trabalhados para comparar." };
+    var dt = w1.volTime ? (w1.real - w1.volTime) / w1.volTime : (w1.real > 0 ? 1 : 0), c1 = dt >= -0.05 ? "g" : dt > -0.3 ? "y" : "r", rot = L[0] ? "1ª semana" : "Semana em andamento";
+    return { cls: c1, nome: rot + (dt >= 0.05 ? " acima do time" : dt > -0.05 ? " na média do time" : " abaixo do time"), nova: true, w: w1, dv: dt, base: "time", and: L[0] ? and : null, txt: rot + " (" + fbDm(w1.ini) + "–" + fbDm(w1.fim) + "): " + w1.real + " matrícula(s) em " + w1.dec + " dia(s) útil(eis) × média do time no mesmo nº de dias " + fbN(w1.volTime, 1) + " (" + fbSP(dt) + "). Sem semana anterior para comparar: referência é o time." }; }
   var a = L[L.length - 2], b = L[L.length - 1], z = L.length > 2 ? L[L.length - 3] : null, y0 = L.length > 3 ? L[L.length - 4] : null;
   var bk = fbCfg().lim.evolBase === "vol" ? "real" : "vel", rv = function (p, q) { return p[bk] ? (q[bk] - p[bk]) / p[bk] : (q[bk] > 0 ? 1 : 0); }, dv = rv(a, b), d1 = z ? rv(z, a) : null, d0 = y0 && z ? rv(y0, z) : null, nome, cls;
   var osc = d1 != null && d0 != null && Math.abs(dv) >= 0.15 && Math.abs(d1) >= 0.15 && Math.abs(d0) >= 0.15 && (dv > 0) !== (d1 > 0) && (d1 > 0) !== (d0 > 0);
@@ -4924,12 +4927,13 @@ function fbPil(p) {
   return '<button type="button" class="fb-pil ' + p.cls + (p.priv ? " priv" : "") + '" data-fbdet="' + p.k + '" data-tip="' + esc(p.tit + "\nClassificação: " + fbClsNome(p.cls) + "\n" + (FB_EXPL[p.k] || "")) + '"><div class="fq-h"><span>' + p.tit + '</span><em class="' + p.cls + '">' + fbClsNome(p.cls) + '</em></div><div class="fq-v' + (String(p.val).length > 9 ? " sm" : "") + '">' + esc(p.val) + (p.un ? '<small>' + esc(p.un) + '</small>' : '') + '</div><div class="fq-r">' + esc(p.ref || "") + '</div>' +
     (p.dif ? '<span class="fq-d ' + p.cls + '">' + esc(p.dif) + '</span>' : '') + '<div class="fq-i">' + esc(p.interp || "") + '</div>' + (p.dir ? '<div class="fq-dir">→ ' + esc(p.dir) + '</div>' : '') + '</button>';
 }
+function rotNova(td) { return td.w.real + " matrículas · time " + fbN(td.w.volTime, 1) + " na mesma semana"; }
 function fbGeral(o) {
   var m = o.per.mes, h = o.hun, hc = h && h.cur ? h.cur : null, md = o.mid.mes, rg = o.reg, pe = o.pend, td = o.tend, ct = o.contrib.mes, pr = o.mods.mes.Presencial, L = fbCfg().lim, fimMes = fbDm(m.fim);
   var vcls = fbClsDif(m.difTime, L.velAten, L.velCrit), hent = hc && hc.meta != null && hc.real >= hc.meta, hcls = hc ? hc.st : "n";
   var mcls = md.mid === 0 ? (md.mediaTime ? "r" : "n") : fbClsDif(md.difTime, -0.05, L.midAten), pcls = rg.dif != null ? rg.cls : pe.total ? "y" : "g";
   var cmp = function (d) { return d == null ? "sem base do time" : Math.abs(d) < 0.05 ? "na média do time" : fbSP(d) + " × time"; };
-  var mesTxt = "MÊS · " + fbDm(m.ini) + " a " + fbDm(o.D < m.fim ? o.D : m.fim), semTxt = td.a ? "SEMANA · " + fbDm(td.a.ini) + "–" + fbDm(td.a.fim) + " × " + fbDm(td.b.ini) + "–" + fbDm(td.b.fim) + " (completas)" : "SEMANA";
+  var mesTxt = "MÊS · " + fbDm(m.ini) + " a " + fbDm(o.D < m.fim ? o.D : m.fim), semTxt = td.nova ? "SEMANA · " + fbDm(td.w.ini) + "–" + fbDm(td.w.fim) + " × média do time" : td.a ? "SEMANA · " + fbDm(td.a.ini) + "–" + fbDm(td.a.fim) + " × " + fbDm(td.b.ini) + "–" + fbDm(td.b.fim) + " (completas)" : "SEMANA";
   /* placar */
   var T = [
     ["PACE · mês", fbP(m.ating), "do esperado · " + fbN(m.real) + " de " + fbE(m.esp), fbBand(m.ating), "pace", mesTxt],
@@ -4937,7 +4941,7 @@ function fbGeral(o) {
     ["Hunter", hc ? (hc.meta == null ? fbN(hc.real) : fbP(hc.atingMeta)) : "—", hc ? (hc.meta == null ? "sem meta no Hunter" : fbN(hc.real) + " de " + fbN(hc.meta) + (hent ? " · meta entregue" : " · faltam " + fbN(hc.nec) + (hc.necDia != null ? " · " + fbN(hc.necDia, 1) + "/dia" : "") + " · projeção " + fbN(hc.proj))) : "indisponível", hcls, "hunter", "MÊS · Performance Hunter"],
     ["Mídias", fbN(md.mid), "no mês · time " + fbN(md.mediaTime, 1) + " · " + cmp(md.difTime), mcls, "midias", mesTxt],
     ["Pendências", String(pe.total), "abertas · regulariza em " + fbHr(rg.incl) + (rg.time != null ? " (time " + fbHr(rg.time) + ")" : ""), pcls, "pend", "MÊS · lançadas no mês"],
-    ["Evolução", td.dv != null ? fbSP(td.dv) : "—", td.a ? (td.base === "real" ? td.a.real + " → " + td.b.real + " matrículas" : fbN(td.a.vel, 1) + " → " + fbN(td.b.vel, 1) + "/dia") + " · " + td.nome.toLowerCase() + (td.and ? " · em andamento: " + td.and.real : "") : td.nome.toLowerCase(), td.cls, "evol", semTxt]];
+    ["Evolução", td.dv != null ? fbSP(td.dv) : "—", td.nova ? rotNova(td) : td.a ? (td.base === "real" ? td.a.real + " → " + td.b.real + " matrículas" : fbN(td.a.vel, 1) + " → " + fbN(td.b.vel, 1) + "/dia") + " · " + td.nome.toLowerCase() + (td.and ? " · em andamento: " + td.and.real : "") : td.nome.toLowerCase(), td.cls, "evol", semTxt]];
   var placar = '<div class="fa-pl">' + T.map(function (x) { return '<button type="button" class="fa-k ' + x[3] + '" data-fbdet="' + x[4] + '"><span>' + x[0] + '</span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small><em class="fa-per ' + (/^SEMANA/.test(x[5]) ? "s" : "m") + '">' + esc(x[5]) + '</em></button>'; }).join("") + '</div>';
   /* gráfico único: consultor × média do time em todos os cenários */
   var G = [["Velocidade", m.difTime, fbN(m.vel, 1) + " × " + fbN(m.mediaTime, 1) + "/dia"], ["Hunter (% da meta)", hc ? hc.difTime : null, hc ? fbP(hc.atingMeta) + " × " + fbP(hc.atingTime) : "—"], ["Mídias", md.difTime, md.mid + " × " + fbN(md.mediaTime, 1)],
@@ -4953,7 +4957,7 @@ function fbGeral(o) {
   if (hc && hc.meta != null) put(hcls, hent ? "Meta Hunter entregue (" + fbP(hc.atingMeta) + ")" : "Hunter " + fbP(hc.atingMeta) + " da meta · faltam " + fbN(hc.nec) + (hcls === "y" ? " (projeta entregar)" : " (não projeta)"));
   put(mcls, md.mid === 0 ? "Nenhuma mídia no mês" : "Mídias " + (md.difTime == null ? md.mid : Math.abs(md.difTime) < 0.05 ? "na média do time" : fbP(Math.abs(md.difTime)) + (md.difTime > 0 ? " acima" : " abaixo") + " do time"));
   if (rg.dif != null) put(pcls, "Regularização " + (Math.abs(rg.dif) < 0.05 ? "na média do time" : fbP(Math.abs(rg.dif)) + (rg.dif > 0 ? " mais lenta" : " mais rápida") + " que o time")); else if (pe.total) put("y", pe.total + " pendência(s) em aberto");
-  if (/Crescimento|Recuperação/.test(td.nome)) D.push("S|" + td.nome + " (" + fbSP(td.dv) + ")"); else if (/Queda/.test(td.nome)) A.unshift("S|Queda de produtividade (" + fbSP(td.dv) + ")"); else if (td.nome === "Oscilação") Ay.push("S|Produção oscilando");
+  if (td.nova) (td.cls === "g" ? D : td.cls === "r" ? A : Ay).push("S|" + td.nome.replace(/^(1ª semana|Semana em andamento)/, "$1:") + " (" + td.w.real + " × " + fbN(td.w.volTime, 1) + ")"); else if (/Crescimento|Recuperação/.test(td.nome)) D.push("S|" + td.nome + " (" + fbSP(td.dv) + ")"); else if (/Queda/.test(td.nome)) A.unshift("S|Queda de produtividade (" + fbSP(td.dv) + ")"); else if (td.nome === "Oscilação") Ay.push("S|Produção oscilando");
   if (pr.lider) D.push("M|Líder do time no Presencial"); A = A.concat(Ay); if (o.hr.comb.venc) A.push("H|" + o.hr.comb.venc + " combinado(s) vencido(s)");
   var PL = o.plano, rt = PL.total, rh = PL.hunter;
   if (PL.acomp && !PL.acomp.ok) C.push("H|Revisar a estratégia: ritmo combinado " + fbN(PL.acomp.alvo, 1) + "/dia × realizado " + fbN(PL.acomp.real, 1) + "/dia");
@@ -5140,7 +5144,8 @@ function fbCurto(o) {
   if (m.difTime != null && m.difTime >= 0.05) P.push("Velocidade: " + fbP(m.difTime) + " acima da média do time.");
   if (/Queda/.test(td.nome)) A.push(td.base === "real" ? "Produção semanal: de " + td.a.real + " para " + td.b.real + " matrículas (" + fbSP(td.dv) + ")." : "Velocidade: queda de " + fbP(Math.abs(td.dv)) + " na produtividade semanal.");
   else if (m.difTime != null && m.difTime <= L.velAten) A.push("Velocidade: " + fbP(Math.abs(m.difTime)) + " abaixo da média do time.");
-  if (/Crescimento|Recuperação/.test(td.nome)) P.push(td.base === "real" ? "Evolução: de " + td.a.real + " para " + td.b.real + " matrículas na semana (" + fbSP(td.dv) + ")." : "Evolução: produtividade semanal " + fbSP(td.dv) + ".");
+  if (td.nova) (td.cls === "g" ? P : A).push(td.w === td.and ? "" : "1ª semana: " + td.w.real + " matrículas, " + (Math.abs(td.dv) < 0.05 ? "na média do time" : fbP(Math.abs(td.dv)) + (td.dv > 0 ? " acima" : " abaixo") + " da média do time") + " (" + fbN(td.w.volTime, 1) + ").");
+  if (!td.nova && /Crescimento|Recuperação/.test(td.nome)) P.push(td.base === "real" ? "Evolução: de " + td.a.real + " para " + td.b.real + " matrículas na semana (" + fbSP(td.dv) + ")." : "Evolução: produtividade semanal " + fbSP(td.dv) + ".");
   if (!paceOk && rt && rt.modo === "rec") {
     Dr.push("Produtividade: evoluir de " + r1(rt.base) + " para " + r1(rt.ini) + " MAT/dia" + (rt.evol != null ? ", buscando alcançar " + r1(rt.evol) + " MAT/dia" : "") + ".");
     if (rt.pace != null) Dr.push("PACE: buscar a entrega semanal e aproximar-se do ritmo oficial de " + r1(rt.pace) + " MAT/dia.");
@@ -5174,7 +5179,7 @@ function fbCurto(o) {
   /* acompanhamento e combinados */
   if (PL.acomp) (PL.acomp.ok ? P : A).push("Ritmo combinado no último feedback: " + r1(PL.acomp.real) + " MAT/dia (alvo " + r1(PL.acomp.alvo) + ")" + (PL.acomp.ok ? " — alcançado." : "."));
   if (o.hr.comb.venc) { A.push("Combinados: " + o.hr.comb.venc + " com prazo vencido."); Dr.push("Combinados: concluir os pendentes antes de assumir novos compromissos."); }
-  var uniq = function (L2) { return L2.filter(function (x, i, a) { return a.indexOf(x) === i; }); };
+  var uniq = function (L2) { return L2.filter(function (x, i, a) { return x && a.indexOf(x) === i; }); };
   return { pos: uniq(P), aten: uniq(A), dir: uniq(Dr) };
 }
 function fbTexto(o, d) {
