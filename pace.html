@@ -4756,7 +4756,81 @@ function fbMontar(c, D) {
   o.contrib = fbContrib(c, D, o.sem); o.mods = fbMods(c, D, o.sem); o.sem.forEach(function (s, i) { s.contrib = o.contrib.sem[i].pct; s.mod = o.mods.sem[i]; });
   var Xm = o.per.mes.X, pn = FB_PKN[o.pk];
   o.aceites = Xm.R.filter(function (r) { return r.c === c && r.prod === pn && r.stk === "aceite" && PF().inR(r.pay, Xm.Rg); }).length;
-  o.perfil = fbPerfil(o); o.ciclo = "Mês de referência: " + fbDm(new Date(D.getFullYear(), D.getMonth(), 1)) + " a " + fbDm(D); o.hr = fbHistResumo(o); o.diag = fbDiag(o); o.pil = fbPilares(o); return o;
+  o.perfil = fbPerfil(o); o.ciclo = "Mês de referência: " + fbDm(new Date(D.getFullYear(), D.getMonth(), 1)) + " a " + fbDm(D); o.hr = fbHistResumo(o); o.plano = fbPlano(o); o.diag = fbDiag(o); o.pil = fbPilares(o); return o;
+}
+/* ---------- plano de recuperação: progressivo, realista e fundamentado no histórico (não altera a meta oficial) ---------- */
+function fbArred(v) { if (v == null || !isFinite(v)) return null; return v >= 1.5 ? Math.ceil(v * 2 - 1e-9) / 2 : Math.ceil(v * 10 - 1e-9) / 10; }
+function fbMax0() { var L = Array.prototype.slice.call(arguments).filter(function (v) { return v != null && isFinite(v); }); return L.length ? Math.max.apply(null, L) : null; }
+function fbRec(x) {
+  /* x: atual, ult (última semana), best (melhor semana), prev (mês anterior), time, pace (ritmo oficial), nec (necessário p/ meta), prevAlvo, prevOk */
+  if (x.nec == null || !isFinite(x.nec)) return null;
+  var base = fbMax0(x.atual, x.ult) || 0, hist = fbMax0(base, x.best, x.prev) || 0;
+  if (base >= x.nec - 1e-9) return { modo: "manter", base: base, nec: x.nec, pace: x.pace, hist: hist, ideal: x.nec };
+  var ideal = x.pace != null && x.pace > 0 && x.pace < x.nec ? x.pace : x.nec, ini = Math.max(base * 1.25, base + 0.3);
+  if (hist > base) ini = Math.max(ini, Math.min(hist, base * 1.5));
+  if (x.prevAlvo != null) ini = x.prevOk ? Math.max(ini, x.prevAlvo * 1.15) : Math.min(ini, Math.max(x.prevAlvo, base + 0.2));
+  ini = fbArred(Math.min(ini, ideal)); if (ini <= base) ini = fbArred(base + 0.1);
+  var evol = x.time != null && x.time > ini && x.time < ideal ? x.time : (ini + ideal) / 2; evol = fbArred(evol); if (evol <= ini || evol >= ideal - 0.05) evol = null;
+  return { modo: "rec", base: base, ini: ini, evol: evol, ideal: ideal, idealPace: ideal !== x.nec, nec: x.nec, pace: x.pace, time: x.time, hist: hist, best: x.best, distante: x.nec > Math.max(hist, 0.1) * 1.5 };
+}
+function fbPassos(r, un) { if (!r) return ""; if (r.modo === "manter") return "manter pelo menos " + fbN(r.nec, 1) + un; return fbN(r.base, 1) + " → " + fbN(r.ini, 1) + un + " (1ª etapa)" + (r.evol != null ? " → " + fbN(r.evol, 1) + un : "") + " → " + fbN(r.ideal, 1) + un + (r.idealPace ? " (PACE oficial)" : " (necessário p/ meta)"); }
+function fbDesde(o, dt) { /* velocidade realizada nas semanas do mês posteriores ao último feedback */
+  if (!dt) return null; var d = fbPdt(String(dt).slice(0, 10)); if (!d) return null; var W = o.sem.filter(function (s) { return s.ini > d && s.dec > 0; });
+  if (!W.length) return null; var r = W.reduce(function (a, s) { return a + s.real; }, 0), n = W.reduce(function (a, s) { return a + s.dec; }, 0), h = W.reduce(function (a, s) { return a + (s.ph || 0); }, 0);
+  return { vel: n ? r / n : null, velH: n && W.every(function (s) { return s.ph != null; }) ? h / n : null, dias: n };
+}
+function fbPlano(o) {
+  var m = o.per.mes, h = o.hun, hc = h && h.cur ? h.cur : null, md = o.mid.mes, pr = o.mods.mes.Presencial, rg = o.reg, pe = o.pend, S = o.sem, fimMes = fbDm(m.fim);
+  var ult = S.filter(function (s) { return s.dec > 0; }).slice(-1)[0] || null, prevW = S.filter(function (s) { return s.dec > 0 && !s.atual; }).slice(-1)[0] || null;
+  var best = fbMax0.apply(null, S.filter(function (s) { return s.dec >= 2; }).map(function (s) { return s.vel; }));
+  var pm = null; try { var dp = new Date(o.D.getFullYear(), o.D.getMonth(), 0), pp = fbPer(o.c, "mes", dp); pm = pp.dec && pp.real > 0 ? pp.real / pp.dec : null; } catch (e) { }
+  var hr = o.hr, ui = hr.ult ? hr.ult.indicadores || {} : {}, pr0 = ui.rec || null, ds = hr.ult ? fbDesde(o, hr.ult.data_ref || hr.ult.criado_em) : null;
+  var out = { dir: [], gest: [], pos: [], aten: [], acomp: null }, sem = Math.max(1, Math.min(5, m.rest || 5));
+  /* acompanhamento do plano anterior */
+  var okT = null, okH = null;
+  if (pr0 && pr0.total && pr0.total.ini != null && ds && ds.vel != null) { okT = ds.vel >= pr0.total.ini - 0.05;
+    out.acomp = { alvo: pr0.total.ini, real: ds.vel, ok: okT, data: hr.ult.criado_em };
+    if (okT) out.pos.push("Alcançou o ritmo combinado no último feedback: " + fbN(ds.vel, 1) + "/dia × " + fbN(pr0.total.ini, 1) + "/dia sugeridos. Próximo avanço em direção ao PACE oficial.");
+    else { out.aten.push("Não alcançou o ritmo combinado no último feedback: " + fbN(ds.vel, 1) + "/dia × " + fbN(pr0.total.ini, 1) + "/dia sugeridos."); out.gest.push("Revisar a estratégia de recuperação: entender o que impediu o ritmo de " + fbN(pr0.total.ini, 1) + "/dia (agenda, base, oportunidades) antes de propor novo avanço."); } }
+  if (pr0 && pr0.hunter && pr0.hunter.ini != null && ds && ds.velH != null) okH = ds.velH >= pr0.hunter.ini - 0.05;
+  /* total (PACE) */
+  var rt = m.saldo > 0 || (m.velNec != null && m.vel != null && m.velNec > m.vel) ? fbRec({ atual: m.vel, ult: ult ? ult.vel : null, best: best, prev: pm, time: m.mediaTime, pace: m.velEsp, nec: m.velNec, prevAlvo: pr0 && pr0.total ? pr0.total.ini : null, prevOk: okT }) : null;
+  out.total = rt;
+  if (rt && rt.modo === "rec") {
+    out.dir.push("Ritmo de produção (recuperação progressiva): " + fbPassos(rt, "/dia") + ". Na próxima semana: pelo menos " + fbN(Math.ceil(rt.ini * sem - 1e-9)) + " matrícula(s).");
+    out.dir.push(rt.distante ? "Prioridade: evolução diária e recuperação do PACE semanal. A meta do mês segue " + fbN(m.meta) + " (faltam " + fbN(m.saldo) + "; o necessário hoje é " + fbN(rt.nec, 1) + "/dia até " + fimMes + ")." : "Com esse avanço, buscar os " + fbN(rt.nec, 1) + "/dia necessários para entregar a meta do mês até " + fimMes + " (faltam " + fbN(m.saldo) + ").");
+    if (rt.distante) out.gest.push("Recuperação integral distante do histórico (melhor semana do mês: " + fbN(rt.best, 1) + "/dia" + (pm != null ? "; mês anterior: " + fbN(pm, 1) + "/dia" : "") + "). Acompanhar diariamente a 1ª etapa de " + fbN(rt.ini, 1) + "/dia.");
+  } else if (rt && rt.modo === "manter") out.dir.push("Manter o ritmo de pelo menos " + fbN(rt.nec, 1) + "/dia até " + fimMes + " para entregar a meta do mês.");
+  /* Hunter */
+  if (hc && hc.meta != null && !hc.ent && hc.necDia != null) {
+    var hw = S.filter(function (s) { return s.ph != null && s.dec >= 2; }), hb = fbMax0.apply(null, hw.map(function (s) { return s.ph / s.dec; })), hu = hw.slice(-1)[0];
+    var rh = fbRec({ atual: hc.media, ult: hu ? hu.ph / hu.dec : null, best: hb, prev: h.prev && h.prev.media != null ? h.prev.media : null, time: hc.velTime, pace: h.tot ? hc.meta / h.tot : null, nec: hc.necDia, prevAlvo: pr0 && pr0.hunter ? pr0.hunter.ini : null, prevOk: okH });
+    if (rh && rt && rt.modo === "rec" && rh.modo === "rec" && rh.ini > rt.ini) rh.ini = rt.ini; /* Hunter faz parte do total: não sugerir mais Hunter do que o ritmo total */
+    out.hunter = rh;
+    if (rh && rh.modo === "rec") out.dir.push("Hunter: " + fbPassos(rh, "/dia") + " · faltam " + fbN(hc.nec) + " para a meta Hunter (" + fbN(hc.meta) + ")" + (rh.distante ? "; prioridade é subir o ritmo semana a semana." : "."));
+    else if (rh) out.dir.push("Hunter: manter pelo menos " + fbN(rh.nec, 1) + "/dia para entregar as " + fbN(hc.nec) + " que faltam até " + fimMes + ".");
+  }
+  /* Mídias e Presencial: por semana, referência = média do time */
+  var semDe = function (v) { return m.dec ? v / m.dec * 5 : null; };
+  if (md.mediaTime != null && md.mid < md.mediaTime * 0.95) {
+    var mw = S.filter(function (s) { return s.dec >= 2; }), rm = fbRec({ atual: semDe(md.mid), ult: ult ? ult.mid / Math.max(1, ult.dec) * 5 : null, best: fbMax0.apply(null, mw.map(function (s) { return s.mid / s.dec * 5; })), time: null, pace: null, nec: semDe(md.mediaTime) });
+    if (rm && rm.modo === "rec") { rm.ini = Math.max(1, Math.round(rm.ini)); rm.ideal = Math.max(rm.ini, Math.round(rm.ideal * 10) / 10); rm.evol = rm.evol != null && Math.round(rm.evol) > rm.ini && Math.round(rm.evol) < rm.ideal ? Math.round(rm.evol) : null; }
+    out.mid = rm; if (rm && rm.modo === "rec") out.dir.push("Mídias: " + (md.mid === 0 ? "sair do zero com pelo menos " + rm.ini + " matrícula(s) de mídia na próxima semana" : "de " + fbN(rm.base, 1) + " para " + rm.ini + " por semana") + (rm.evol != null ? ", depois " + rm.evol : "") + ", até chegar à média do time (" + fbN(rm.ideal, 1) + "/semana).");
+  }
+  if (pr && pr.avg != null && pr.me < pr.avg * 0.9) {
+    var rp = fbRec({ atual: semDe(pr.me), ult: ult && ult.mod ? ult.mod.Presencial / Math.max(1, ult.dec) * 5 : null, best: null, time: null, pace: null, nec: semDe(pr.avg) });
+    if (rp && rp.modo === "rec") { rp.ini = Math.max(1, Math.round(rp.ini)); out.pres = rp; out.dir.push("Presencial (prioridade estratégica): de " + fbN(rp.base, 1) + " para " + rp.ini + " matrícula(s) por semana, até a média do time (" + fbN(rp.ideal, 1) + "/semana)."); }
+  }
+  /* pendências */
+  if (pe.total) {
+    var antiga = rg.antiga ? " Começar pela mais antiga (" + fbHr(rg.antiga.hu) + " úteis · " + rg.antiga.cat + ")." : (pe.cat[0] ? " Começar por " + pe.cat[0][0] + "." : "");
+    out.dir.push("Pendências: regularizar as " + pe.total + " em aberto até o fim da semana." + antiga);
+  }
+  if (rg.dif != null && rg.dif >= fbCfg().lim.regAten && rg.incl != null && rg.time != null) { var e1 = rg.incl - (rg.incl - rg.time) / 2; out.reg = { base: rg.incl, ini: e1, ideal: rg.time }; out.dir.push("Tempo de regularização: de " + fbHr(rg.incl) + " para " + fbHr(e1) + " úteis (1ª etapa) e depois a média do time (" + fbHr(rg.time) + ")."); }
+  /* sem contradição: remove repetidos */
+  out.dir = out.dir.filter(function (x, i, a) { return a.indexOf(x) === i; });
+  out.save = { total: rt ? { ini: rt.modo === "rec" ? rt.ini : rt.nec, evol: rt.evol, ideal: rt.ideal, nec: rt.nec, pace: rt.pace, base: rt.base } : null, hunter: out.hunter ? { ini: out.hunter.modo === "rec" ? out.hunter.ini : out.hunter.nec, ideal: out.hunter.ideal, nec: out.hunter.nec } : null, midSem: out.mid ? out.mid.ini : null, presSem: out.pres ? out.pres.ini : null };
+  return out;
 }
 /* ---------- diagnóstico: cada indicador classificado de forma independente ---------- */
 function fbDiag(o) {
@@ -4813,6 +4887,7 @@ function fbDiag(o) {
   R.push("Hunter: " + (h && h.cur ? (fbHunTxt(h) || "").toLowerCase().replace(/^hunter: /, "") : "indisponível") + " · Mídias: " + md.mid + " (" + fbDifTxt(md.difTime) + ") · Regularização: " + (rg.dif != null ? fbDifTxt(rg.dif, "mais lenta", "mais rápida") : "sem histórico suficiente") + ".");
   R.push("Evolução: " + t.nome.toLowerCase() + " · perfil: " + o.perfil.nome.toLowerCase() + (mo.melhor ? " · melhor modalidade: " + mo.melhor : "") + (ct.pct != null ? " · contribuição de " + fbP(ct.pct) + " da unidade" : "") + ".");
   var foco = PR.length ? PR[0] : A.length ? A[0] : null; if (foco) R.push("Foco do 1:1: " + foco.replace(/^ATENÇÃO: /, "").replace(/\.$/, "") + ".");
+  var PL = o.plano; Dr = PL.dir.slice(); P = P.concat(PL.pos); A = A.concat(PL.aten); G = G.filter(function (x) { return !/^Alinhar meta diária|^Entender o que mudou/.test(x); }).concat(PL.gest);
   return { resumo: R, prio: PR, pos: P, aten: PR.concat(A), dir: Dr, gestor: G };
 }
 /* ---------- pilares da visão geral ---------- */
@@ -4858,7 +4933,7 @@ function fbGeral(o) {
   /* placar */
   var T = [
     ["PACE · mês", fbP(m.ating), "do esperado · " + fbN(m.real) + " de " + fbE(m.esp), fbBand(m.ating), "pace", mesTxt],
-    ["Velocidade", fbN(m.vel, 1), "/dia · time " + fbN(m.mediaTime, 1) + " · " + cmp(m.difTime), vcls, "vel", mesTxt],
+    ["Velocidade", fbN(m.vel, 1), "/dia · time " + fbN(m.mediaTime, 1) + " · PACE " + fbN(m.velEsp, 1) + " · necessária " + fbN(m.velNec, 1) + (o.plano.total && o.plano.total.modo === "rec" ? " · 1ª etapa " + fbN(o.plano.total.ini, 1) : ""), vcls, "vel", mesTxt],
     ["Hunter", hc ? (hc.meta == null ? fbN(hc.real) : fbP(hc.atingMeta)) : "—", hc ? (hc.meta == null ? "sem meta no Hunter" : fbN(hc.real) + " de " + fbN(hc.meta) + (hent ? " · meta entregue" : " · faltam " + fbN(hc.nec) + (hc.necDia != null ? " · " + fbN(hc.necDia, 1) + "/dia" : "") + " · projeção " + fbN(hc.proj))) : "indisponível", hcls, "hunter", "MÊS · Performance Hunter"],
     ["Mídias", fbN(md.mid), "no mês · time " + fbN(md.mediaTime, 1) + " · " + cmp(md.difTime), mcls, "midias", mesTxt],
     ["Pendências", String(pe.total), "abertas · regulariza em " + fbHr(rg.incl) + (rg.time != null ? " (time " + fbHr(rg.time) + ")" : ""), pcls, "pend", "MÊS · lançadas no mês"],
@@ -4880,11 +4955,13 @@ function fbGeral(o) {
   if (rg.dif != null) put(pcls, "Regularização " + (Math.abs(rg.dif) < 0.05 ? "na média do time" : fbP(Math.abs(rg.dif)) + (rg.dif > 0 ? " mais lenta" : " mais rápida") + " que o time")); else if (pe.total) put("y", pe.total + " pendência(s) em aberto");
   if (/Crescimento|Recuperação/.test(td.nome)) D.push("S|" + td.nome + " (" + fbSP(td.dv) + ")"); else if (/Queda/.test(td.nome)) A.unshift("S|Queda de produtividade (" + fbSP(td.dv) + ")"); else if (td.nome === "Oscilação") Ay.push("S|Produção oscilando");
   if (pr.lider) D.push("M|Líder do time no Presencial"); A = A.concat(Ay); if (o.hr.comb.venc) A.push("H|" + o.hr.comb.venc + " combinado(s) vencido(s)");
-  if (m.saldo > 0 && m.velNec != null && m.vel != null && m.velNec > m.vel) C.push("M|Subir para " + fbN(m.velNec, 1) + " matrículas/dia até " + fimMes);
-  if (hc && !hent && hc.nec > 0) C.push("M|Hunter: +" + fbN(hc.nec) + " até " + fimMes + (hc.necDia != null ? " (" + fbN(hc.necDia, 1) + "/dia)" : ""));
-  if (mcls === "r" || mcls === "y") C.push("M|Mídias: priorizar o atendimento");
-  if (pe.total) C.push("M|Regularizar " + pe.total + " pendência(s)" + (pe.cat[0] ? " · " + pe.cat[0][0] : ""));
-  if (/Queda/.test(td.nome) && td.a) C.push("S|Retomar " + fbN(td.a.vel, 1) + "/dia da semana anterior");
+  var PL = o.plano, rt = PL.total, rh = PL.hunter;
+  if (PL.acomp && !PL.acomp.ok) C.push("H|Revisar a estratégia: ritmo combinado " + fbN(PL.acomp.alvo, 1) + "/dia × realizado " + fbN(PL.acomp.real, 1) + "/dia");
+  if (rt) C.push(rt.modo === "rec" ? "M|Ritmo: " + fbN(rt.base, 1) + " → " + fbN(rt.ini, 1) + "/dia (1ª etapa)" + (rt.evol != null ? " → " + fbN(rt.evol, 1) : "") + " → " + fbN(rt.ideal, 1) + (rt.idealPace ? " PACE" : "") : "M|Manter pelo menos " + fbN(rt.nec, 1) + "/dia");
+  if (rh) C.push(rh.modo === "rec" ? "M|Hunter: " + fbN(rh.ini, 1) + "/dia (1ª etapa) · faltam " + fbN(hc.nec) : "M|Hunter: manter " + fbN(rh.nec, 1) + "/dia · faltam " + fbN(hc.nec));
+  if (PL.mid && PL.mid.modo === "rec") C.push("S|Mídias: " + PL.mid.ini + " na próxima semana");
+  if (PL.pres) C.push("S|Presencial: " + PL.pres.ini + " na próxima semana");
+  if (pe.total) C.push("S|Regularizar " + pe.total + " pendência(s) até sexta" + (pe.cat[0] ? " · " + pe.cat[0][0] : ""));
   var col = function (t, cls, L2, ic, vz) { return '<div class="fa-col ' + cls + '"><h4>' + t + '</h4>' + (L2.length ? L2.slice(0, 5).map(function (x) { var tg = x.slice(0, 2), tx = x.slice(2), nm = { "M|": ["m", "MÊS"], "S|": ["s", "SEMANA"], "H|": ["h", "HISTÓRICO"] }[tg] || ["m", "MÊS"]; return '<p><i>' + ic + '</i><span><em class="fa-tag ' + nm[0] + '">' + nm[1] + '</em> ' + esc(tx) + '</span></p>'; }).join("") : '<p class="vz">' + vz + '</p>') + '</div>'; };
   var ata = '<div class="fb-c fa-ata"><h3>Ata do feedback<small>' + esc(o.c) + ' · ' + fbDt(o.D) + '</small></h3>' + col("Destaques", "g", D, "✓", "Nenhum destaque pelos números.") + col("Atenção", "r", A, "!", "Nada crítico.") + col("Ações", "p", C, "→", "Manter o ritmo.") + '</div>';
   var hl = fbVelTxt(m); var topo = '<div class="fa-top ' + fbBand(m.ating) + '"><b>' + esc(o.c) + '</b><span>' + '<em class="fa-tag m">MÊS</em> ' + (m.ating == null ? "sem meta no período" : fbP(m.ating) + " do esperado") + (hl ? " · " + hl.charAt(0).toLowerCase() + hl.slice(1).toLowerCase() : "") + ' &nbsp; <em class="fa-tag s">SEMANA</em> ' + td.nome.toLowerCase() + (td.dv != null ? " (" + fbSP(td.dv) + ")" : "") + '</span></div>';
@@ -4939,12 +5016,22 @@ function fbAbaUni(o) {
     '<h3 style="margin-top:14px">Evolução semanal por modalidade</h3><table class="fb-tb"><thead><tr><th>Semana</th>' + FB_MODS.map(function (md) { return '<th>' + md + '</th>'; }).join("") + '</tr></thead><tbody>' + M.sem.map(function (s, i) { var a = i ? M.sem[i - 1] : null; return '<tr class="' + (s.atual ? "at" : "") + '"><td>' + fbDm(s.ini) + (s.atual ? " · atual" : "") + '</td>' + FB_MODS.map(function (md) { return '<td><b>' + s[md] + '</b> ' + (a ? fbArrow(a[md], s[md]) : "") + '</td>'; }).join("") + '</tr>'; }).join("") + '</tbody></table>' +
     '<div class="fb-ind" style="margin-top:8px">' + esc(FB_EXPL.contrib) + ' ' + esc(FB_EXPL.mod) + '</div></div>';
 }
+function fbCardRec(o) {
+  var PL = o.plano, r = PL.total, m = o.per.mes; if (!r) return '<div class="fb-c"><h3>Estratégia de ritmo<small>mês</small></h3><div class="fb-ind">Sem meta oficial no mês ou meta já garantida.</div></div>';
+  var k = function (l, v, sub, cls) { return '<div class="fr-k ' + cls + '"><small>' + l + '</small><b>' + v + '</b><span>' + sub + '</span></div>'; };
+  var mx = Math.max(r.nec || 0, r.pace || 0, r.ideal || 0, r.base || 0, 0.1), st = r.modo === "rec" ? [["Ritmo atual", r.base, "n"], ["1ª etapa", r.ini, "y"]].concat(r.evol != null ? [["2ª etapa", r.evol, "y"]] : []).concat([[r.idealPace ? "PACE oficial" : "Necessário", r.ideal, "g"]]) : [];
+  return '<div class="fb-c"><h3>Estratégia de ritmo<small>mês · a meta oficial não muda</small></h3><div class="fr-3">' +
+    k("Necessária p/ meta do mês", fbN(r.nec, 1) + "/dia", "faltam " + fbN(m.saldo) + " até " + fbDm(m.fim), "r") + k("Sugerida p/ recuperação", r.modo === "rec" ? fbN(r.ini, 1) + "/dia" : "manter", r.modo === "rec" ? "1ª etapa · próxima semana" : "ritmo atual entrega", "y") + k("PACE diário oficial", fbN(r.pace, 1) + "/dia", "meta ÷ dias úteis", "p") + '</div>' +
+    (st.length ? '<div style="margin-top:10px">' + st.map(function (x) { return fbBarra(x[0], x[1], mx, x[2] === "n" ? "t" : x[2], fbN(x[1], 1) + "/dia"); }).join("") + fbBarra("Necessária", r.nec, mx, "nec", fbN(r.nec, 1) + "/dia") + '</div>' : '') +
+    '<div class="fb-ind" style="margin-top:8px">Base: mês ' + fbN(o.per.mes.vel, 1) + '/dia · ritmo atual (maior entre mês e última semana) ' + fbN(r.base, 1) + '/dia · melhor semana do mês ' + fbN(r.best, 1) + '/dia · média do time ' + fbN(m.mediaTime, 1) + '/dia · ' + m.rest + ' dia(s) útil(eis) restantes.' + (r.distante ? ' <b>Recuperação integral distante do histórico: prioridade é a evolução diária e o PACE semanal.</b>' : '') +
+    (PL.acomp ? ' <b style="color:' + (PL.acomp.ok ? '#15803D' : '#B91C1C') + '">Último feedback: alvo ' + fbN(PL.acomp.alvo, 1) + '/dia · realizado ' + fbN(PL.acomp.real, 1) + '/dia · ' + (PL.acomp.ok ? 'alcançou — novo avanço proposto.' : 'não alcançou — revisar a estratégia.') + '</b>' : '') + '</div></div>';
+}
 function fbAbaVel(o) {
   var m = o.per.mes, s = o.per.semana, L = fbCfg().lim, vcls = fbClsDif(m.difTime, L.velAten, L.velCrit), mxv = Math.max(m.vel || 0, m.mediaTime || 0, m.velNec || 0, 0.1);
   return '<div class="fb-g g2"><div class="fb-c fb-vel ' + vcls + '"><h3>Velocidade perante o time<small>mês · ' + m.dec + ' dias úteis trabalhados</small></h3><div class="fb-big ' + vcls + '">' + (fbVelTxt(m) || "SEM BASE PARA COMPARAR") + '</div>' +
     fbBarra("Consultor", m.vel || 0, mxv, vcls, fbN(m.vel, 1) + "/dia") + fbBarra("Média do time", m.mediaTime || 0, mxv, "t", fbN(m.mediaTime, 1) + "/dia") + fbBarra("Esperada", m.velEsp || 0, mxv, "t", fbN(m.velEsp, 1) + "/dia") + (m.velNec != null ? fbBarra("Necessária p/ meta", m.velNec, mxv, "nec", fbN(m.velNec, 1) + "/dia") : "") +
     '<div class="fb-mini3"><div><small>Ranking velocidade</small><b>' + (m.posV ? m.posV + "º <i>de " + m.nV + "</i>" : "—") + '</b></div><div><small>Time mais rápido</small><b>' + fbP(m.timeAcima) + '</b></div><div><small>Ranking atingimento</small><b>' + (m.pos ? m.pos + "º <i>de " + m.n + "</i>" : "—") + '</b></div></div></div>' +
-    '<div class="fb-c"><h3>Velocidade semana a semana<small>consultor × time · passe o mouse</small></h3>' + fbGraf(o.sem, true) + '</div></div><div class="fb-c" style="overflow:auto;margin-top:12px"><h3>Por período<small>dia · semana · mês · ciclo</small></h3><table class="fb-tb"><thead><tr><th></th><th>Realizado</th><th>Esperado</th><th>Ating.</th><th>Meta integral</th><th>GAP</th><th>Vel.</th><th>Esperada</th><th>Necessária</th><th>Time</th><th>× time</th></tr></thead><tbody>' +
+    fbCardRec(o) + '</div><div class="fb-c" style="margin-top:12px"><h3>Velocidade semana a semana<small>consultor × time · passe o mouse</small></h3>' + fbGraf(o.sem) + '</div><div class="fb-c" style="overflow:auto;margin-top:12px"><h3>Indicadores do mês<small>mês · até o fechamento</small></h3><table class="fb-tb"><thead><tr><th></th><th>Realizado</th><th>Esperado</th><th>Ating.</th><th>Meta integral</th><th>GAP</th><th>Vel.</th><th>Esperada</th><th>Necessária</th><th>Time</th><th>× time</th></tr></thead><tbody>' +
     FB_PER.map(function (p) { var x = o.per[p[0]]; return '<tr><td><b>' + p[1] + '</b></td><td><b>' + fbN(x.real) + '</b></td><td>' + fbE(x.esp) + '</td><td><span class="fb-pl ' + fbBand(x.ating) + '">' + fbP(x.ating) + '</span></td><td>' + fbN(x.meta) + ' <small class="fb-ind">' + fbP(x.atingMeta) + '</small></td><td>' + fbS(x.gap, 1) + '</td><td>' + fbN(x.vel, 1) + '</td><td>' + fbN(x.velEsp, 1) + '</td><td>' + fbN(x.velNec, 1) + '</td><td>' + fbN(x.mediaTime, 1) + '</td><td><span class="fb-pl ' + fbClsDif(x.difTime, L.velAten, L.velCrit) + '">' + fbSP(x.difTime) + '</span></td></tr>'; }).join("") + '</tbody></table><div class="fb-ind" style="margin-top:8px">' + esc(FB_EXPL.vel) + ' Atingimento = realizado ÷ esperado até hoje; meta integral = meta do período inteiro.</div></div>';
 }
 function fbAbaEvol(o) {
@@ -5046,7 +5133,8 @@ function fbTexto(o, d) {
   var h = o.hun; if (h && h.cur) { sec("PERFORMANCE HUNTER"); add("• *" + fbHunTxt(h) + "*"); add("• Mês atual: *" + fbN(h.cur.real) + "*" + (h.cur.meta != null ? " de " + fbN(h.cur.meta) : "") + (h.cur.atingMeta != null ? " (" + fbP(h.cur.atingMeta) + " da meta)" : "") + (h.cur.proj != null ? " · projeção " + fbN(h.cur.proj) : ""));
     if (h.prev) add("• Mês anterior: " + fbN(h.prev.real) + (h.prev.meta != null ? " de " + fbN(h.prev.meta) + " (" + fbP(h.prev.ating) + ")" : "")); if (h.eq && h.eq.evol != null) add("• Evolução × mês anterior no mesmo ponto: " + fbSP(h.eq.evol)); if (h.cur.difTime != null) add("• Atingimento Hunter " + fbDifTxt(h.cur.difTime)); }
   sec("VELOCIDADE PERANTE O TIME");
-  add("• Sua velocidade: *" + fbN(m.vel, 1) + "/dia* · média do time: " + fbN(m.mediaTime, 1) + "/dia"); if (m.difTime != null) add("• *" + fbVelTxt(m) + "*"); if (m.velNec != null) add("• Velocidade necessária para a meta: " + fbN(m.velNec, 1) + "/dia");
+  add("• Sua velocidade: *" + fbN(m.vel, 1) + "/dia* · média do time: " + fbN(m.mediaTime, 1) + "/dia"); if (m.difTime != null) add("• *" + fbVelTxt(m) + "*");
+  var rT = o.plano.total; if (rT) { sec("RITMO DO MÊS"); add("• Necessário para entregar a meta do mês: *" + fbN(rT.nec, 1) + "/dia*"); if (rT.modo === "rec") add("• Ritmo sugerido para recuperação: *" + fbN(rT.ini, 1) + "/dia* na próxima semana" + (rT.evol != null ? ", depois " + fbN(rT.evol, 1) + "/dia" : "")); add("• PACE diário oficial: " + fbN(rT.pace, 1) + "/dia"); if (o.plano.acomp) add("• Desde o último feedback: " + fbN(o.plano.acomp.real, 1) + "/dia (combinado: " + fbN(o.plano.acomp.alvo, 1) + "/dia)" + (o.plano.acomp.ok ? " ✓" : "")); }
   sec("EVOLUÇÃO SEMANAL NO MÊS");
   o.sem.forEach(function (w) { add("• Semana de " + fbDm(w.ini) + (w.atual ? " (atual)" : "") + ": " + fbN(w.real) + (w.esp != null ? " de " + fbE(w.esp) : "") + " · " + fbN(w.vel, 1) + "/dia" + (w.esp != null ? " · " + fbP(w.ating) : "")); });
   add("• Tendência: *" + o.tend.nome + "*" + (o.tend.dv != null ? " (" + fbSP(o.tend.dv) + " na velocidade)" : ""));
@@ -5095,7 +5183,7 @@ async function fbSalvar() {
   if (!confirm("Confirmar que este feedback foi enviado a " + o.c + "?\n\nO registro fica no histórico. Nada é enviado automaticamente.")) return;
   var m = o.per.mes, h = o.hun, rg = o.reg, ind = { data: fbKey(o.D), mesReal: m.real, mesEsp: m.esp, mesMeta: m.meta, mesAting: m.ating, mesAtingMeta: m.atingMeta, gap: m.gap, vel: m.vel, velNec: m.velNec, velTime: m.mediaTime, velDif: m.difTime, rank: m.pos, semReal: o.per.semana.real, semEsp: o.per.semana.esp, 
     tend: o.tend.nome, tendDv: o.tend.dv, semanas: o.sem.map(function (s) { return { ini: fbKey(s.ini), real: s.real, esp: s.esp, vel: s.vel, dec: s.dec, ph: s.ph, mid: s.mid, pend: s.pend, reg: s.reg }; }), hunterReal: h && h.cur ? h.cur.real : null, hunterMeta: h && h.cur ? h.cur.meta : null, hunterAtingEsp: h && h.cur ? h.cur.atingEsp : null, hunterAnt: h && h.prev ? h.prev.real : null,
-    midias: o.mid.mes.mid, midiasRep: o.mid.mes.rep, midiasDif: o.mid.mes.difTime, aceites: o.aceites, pendAbertas: o.pend.total, regIncl: rg.incl, regTime: rg.time, regDif: rg.dif, regPct: rg.pct, contrib: o.contrib.mes.pct, perfil: o.perfil.nome, modMelhor: o.mods.melhor, presencial: o.mods.mes.Presencial.me, dias: m.dec };
+    midias: o.mid.mes.mid, midiasRep: o.mid.mes.rep, midiasDif: o.mid.mes.difTime, aceites: o.aceites, pendAbertas: o.pend.total, regIncl: rg.incl, regTime: rg.time, regDif: rg.dif, regPct: rg.pct, contrib: o.contrib.mes.pct, perfil: o.perfil.nome, modMelhor: o.mods.melhor, presencial: o.mods.mes.Presencial.me, dias: m.dec, rec: o.plano.save };
   try {
     var fb = await FBDB.insere("pace_fb_feedbacks", { consultor: o.c, gestor: typeof GESTOR !== "undefined" ? GESTOR : "Bruno", data_ref: fbKey(o.D), periodo: "01/" + ("0" + (o.D.getMonth() + 1)).slice(-2) + " a " + fbDm(o.D), ciclo: o.ciclo, indicadores: ind, diagnostico: { pos: d.pos.filter(Boolean), aten: d.aten.filter(Boolean), dir: d.dir.filter(Boolean) },
       manual: { acoes: d.acoes === "" ? null : +d.acoes, percAcoes: d.percAcoes, percAceites: d.percAceites, percepcoesUsadas: d.percComp.map(function (x) { return x.id; }), enviadoEm: new Date().toISOString() }, classificacao: d.cls || null, prazo: d.prazo || null, proximo: d.proximo || null, texto_compartilhavel: txt, texto_direcionamentos: fbTextoDir(o, d, false) });
@@ -5157,6 +5245,7 @@ function fbCss2() {
     ".fa-col p{margin:0 0 7px;font:700 13px/1.35 var(--body,system-ui);color:#221A35;display:flex;gap:6px}.fa-col p i{font-style:normal;font-weight:900;width:12px;flex:none}.fa-col.g p i{color:#16A34A}.fa-col.r p i{color:#DC2626}.fa-col.p p i{color:#5B21B6}.fa-col p.vz{color:#9A93AE;font-weight:600}@media(max-width:640px){.fa-ata{grid-template-columns:1fr}.fa-row{grid-template-columns:110px 1fr 50px}.fa-r{display:none}}",
     ".fa-per{display:block;margin-top:6px;padding-top:5px;border-top:1px dashed #EEE7F8;font:800 10px var(--display,Montserrat,system-ui);letter-spacing:.06em;font-style:normal}.fa-per.m{color:#5B21B6}.fa-per.s{color:#0E7490}",
     ".fa-tag{display:inline-block;font:900 9.5px var(--display,Montserrat,system-ui);letter-spacing:.06em;font-style:normal;padding:1px 6px;border-radius:5px;vertical-align:1px}.fa-tag.m{background:#EDE4FF;color:#5B21B6}.fa-tag.s{background:#CFFAFE;color:#0E7490}.fa-tag.h{background:#F1F5F9;color:#475569}",
+    ".fr-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.fr-k{border-radius:12px;padding:9px 11px;background:#F8F5FD;border-left:4px solid #94A3B8}.fr-k small{display:block;font:800 10px var(--display,Montserrat,system-ui);text-transform:uppercase;letter-spacing:.05em;color:#5B4F78}.fr-k b{font:900 22px var(--display,Montserrat,system-ui)}.fr-k span{display:block;font-size:11px;color:#6B6283}.fr-k.r{border-left-color:#DC2626}.fr-k.r b{color:#B91C1C}.fr-k.y{border-left-color:#F59E0B}.fr-k.y b{color:#B45309}.fr-k.p{border-left-color:#5B21B6}.fr-k.p b{color:#3B1580}@media(max-width:640px){.fr-3{grid-template-columns:1fr}}",
     ".fb-pils{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}@media(max-width:1100px){.fb-pils{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:640px){.fb-pils{grid-template-columns:1fr}}",
     ".fb-pil{all:unset;box-sizing:border-box;display:flex;flex-direction:column;gap:3px;background:#fff;border:1px solid #ECE6F5;border-top:4px solid #CBD5E1;border-radius:14px;padding:11px 13px;cursor:pointer;box-shadow:0 6px 18px -14px rgba(59,21,128,.5);transition:transform .12s,box-shadow .12s;font-family:var(--body,'Plus Jakarta Sans',system-ui,sans-serif);color:#221A35}.fb-pil:hover{transform:translateY(-2px);box-shadow:0 12px 24px -14px rgba(59,21,128,.55)}.fb-pil:focus-visible{outline:2px solid #5B21B6}",
     ".fb-pil.g{border-top-color:#16A34A}.fb-pil.y{border-top-color:#F59E0B}.fb-pil.r{border-top-color:#DC2626;background:linear-gradient(180deg,#FFF5F5,#fff 40%)}.fb-pil.n{border-top-color:#94A3B8}",
